@@ -1154,7 +1154,8 @@ dependencies = [
 [[package]]
 name = "pearl-anthropic-messages"
 version = "0.5.1"
-source = "git+https://github.com/OverbearingPearl/pearl-provider.git?rev=a962c0aa888b8dab5f371e64e06d136d2c854c14#a962c0aa888b8dab5f371e64e06d136d2c854c14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af9384aa729dd2e99d9d4a08d24c4a01387fe1fd55d753c7c28f11f14da8df9"
 dependencies = [
  "pearl-provider",
  "reqwest",
@@ -1164,10 +1165,14 @@ dependencies = [
 [[package]]
 name = "pearl-context"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4061e7739d863200301c7c787ae9fa1b3dafaf8b61c15a52ffa0e3980dfedad"
 
 [[package]]
 name = "pearl-core"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6b5ab1dabd585dbed7df9e1e35f10f982741b8637ba7acd1c32802faa2d7320"
 dependencies = [
  "pearl-image",
  "pearl-provider",
@@ -1181,7 +1186,8 @@ dependencies = [
 [[package]]
 name = "pearl-gemini-generate-content"
 version = "0.5.1"
-source = "git+https://github.com/OverbearingPearl/pearl-provider.git?rev=a962c0aa888b8dab5f371e64e06d136d2c854c14#a962c0aa888b8dab5f371e64e06d136d2c854c14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac3d623003df772364ff469417c1ff4ed5d5d8c1a98aa468e4bce42d7e567bcf"
 dependencies = [
  "pearl-provider",
  "reqwest",
@@ -1191,6 +1197,8 @@ dependencies = [
 [[package]]
 name = "pearl-image"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b8572d9aaac84da9a8d3218ed95564b44592e636959cd06633fa2f893b46f55"
 dependencies = [
  "image",
  "serde",
@@ -1223,6 +1231,8 @@ dependencies = [
 [[package]]
 name = "pearl-log"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee7d3ac66185451147b28a019032722799695797e6f2153113c734c7994db595"
 dependencies = [
  "pearl-context",
  "pearl-image",
@@ -1234,7 +1244,8 @@ dependencies = [
 [[package]]
 name = "pearl-openai-chat-completions"
 version = "0.5.1"
-source = "git+https://github.com/OverbearingPearl/pearl-provider.git?rev=a962c0aa888b8dab5f371e64e06d136d2c854c14#a962c0aa888b8dab5f371e64e06d136d2c854c14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4648680f309b73ee88d80eeaea2bcc153c3ba88e75dd07907ccab41fd241a94b"
 dependencies = [
  "pearl-provider",
  "reqwest",
@@ -1245,7 +1256,8 @@ dependencies = [
 [[package]]
 name = "pearl-openai-responses"
 version = "0.5.1"
-source = "git+https://github.com/OverbearingPearl/pearl-provider.git?rev=a962c0aa888b8dab5f371e64e06d136d2c854c14#a962c0aa888b8dab5f371e64e06d136d2c854c14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f44c4632b181e676326e1a574bffd89838435a9166d2acda80cfba8272259809"
 dependencies = [
  "pearl-provider",
  "reqwest",
@@ -1255,7 +1267,8 @@ dependencies = [
 [[package]]
 name = "pearl-protocols"
 version = "0.5.1"
-source = "git+https://github.com/OverbearingPearl/pearl-provider.git?rev=a962c0aa888b8dab5f371e64e06d136d2c854c14#a962c0aa888b8dab5f371e64e06d136d2c854c14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9362da41acb7a9fd235188c86e04d82694f1a60d5d3759537306351ab32170a1"
 dependencies = [
  "pearl-anthropic-messages",
  "pearl-gemini-generate-content",
@@ -1267,7 +1280,8 @@ dependencies = [
 [[package]]
 name = "pearl-provider"
 version = "0.5.1"
-source = "git+https://github.com/OverbearingPearl/pearl-provider.git?rev=a962c0aa888b8dab5f371e64e06d136d2c854c14#a962c0aa888b8dab5f371e64e06d136d2c854c14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1a673a978a250a96b6bffc6da7ba58cc6d3bfd8a4944b26201c5a246a58c075"
 dependencies = [
  "serde",
  "serde_json",
@@ -1277,6 +1291,8 @@ dependencies = [
 [[package]]
 name = "pearl-runner"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85d214c8ad86e95b72f8bcbe76f3de84c556c0eb7da53e2ffebdb704c47d22b8"
 dependencies = [
  "futures",
  "jiff",
@@ -1296,6 +1312,8 @@ dependencies = [
 [[package]]
 name = "pearl-runtime"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2793e2838892af37423ca7f0d3803fe6665fc21b0d371bcb51fc377cbed0cdea"
 dependencies = [
  "tokio",
 ]
@@ -1303,6 +1321,8 @@ dependencies = [
 [[package]]
 name = "pearl-sandbox"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65a17fee606574f92153de889e5841be0cfedddc0666666605481115e414fbdf"
 dependencies = [
  "landlock",
  "windows-sys 0.101.0",
@@ -1311,6 +1331,8 @@ dependencies = [
 [[package]]
 name = "pearl-tools"
 version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2cd8748568c99a31999f03706b24d7210e29b3995edf7218e1e7a187877405a"
 dependencies = [
  "pearl-sandbox",
  "serde",
