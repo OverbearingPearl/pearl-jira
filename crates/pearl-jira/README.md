@@ -1,0 +1,184 @@
+# pearl-jira
+
+A scenario host that uses [PEARL](https://github.com/OverbearingPearl/pearl-agent)
+to triage Jira issues: **trigger → fetch → filter → analyze → propose → approve
+→ apply → report**.
+
+The split follows PEARL's stance (ADR 121): the host is a normal program that
+owns Jira, credentials, filters, approvals, side effects and statistics. PEARL
+is embedded as the engine for the one judgment step: one run is one PEARL log
+and one task in a run directory, with the runtime sandbox, tools, fold and cost
+accounting unchanged.
+
+This repository is the P0 + P1 slice from the plan:
+
+- polling + idempotent event identity
+- deterministic filters
+- evidence bundle written to disk
+- analysis through `pearl-runner` with a mockable provider
+- strict validation of `result.json` and `proposal.json`
+- approval queue (CLI) and applier with conflict checks, idempotent comments,
+  and a self-update marker so the host never analyzes its own writes
+- file-backed state + append-only audit log
+- basic stats and a Markdown digest
+
+Not yet built: webhooks, a Web approval UI, a read-only `jira` CLI inside the
+sandbox (code mode), automatic retries/dead-letter, multi-site, and a SQLite
+store. See [Roadmap](#roadmap).
+
+## Quick start
+
+```sh
+cp config/pearl-jira.example.toml pearl-jira.toml
+$EDITOR pearl-jira.toml
+
+# Jira credentials (host process only; never exposed to the model)
+export JIRA_EMAIL="bot@example.com"
+export JIRA_API_TOKEN="..."
+# or for Server/DC or a bearer token:
+# export JIRA_TOKEN="..."
+
+# Model credentials follow PEARL's usual resolution (environment or ~/.authinfo)
+export DEEPSEEK_API_KEY="..."
+
+cargo build --release
+./target/release/pearl-jira --config pearl-jira.toml poll
+./target/release/pearl-jira --config pearl-jira.toml list --status pending
+./target/release/pearl-jira --config pearl-jira.toml show <proposal-id>
+./target/release/pearl-jira --config pearl-jira.toml approve --all --by alice
+./target/release/pearl-jira --config pearl-jira.toml apply
+./target/release/pearl-jira --config pearl-jira.toml stats
+```
+
+`serve` polls on the configured interval until Ctrl-C:
+
+```sh
+./target/release/pearl-jira --config pearl-jira.toml serve
+```
+
+`analyze` bypasses the poll window for one issue:
+
+```sh
+./target/release/pearl-jira --config pearl-jira.toml analyze PROJ-123
+# re-analyze an already-seen version and ignore filters:
+./target/release/pearl-jira --config pearl-jira.toml analyze PROJ-123 --force
+```
+
+Commands that do not contact Jira (`list`, `show`, `approve` without
+`--apply`, `reject`, `stats`, `digest`) do not need Jira credentials.
+
+## What one poll does
+
+1. **Search** the configured JQL (default: `project = <project> AND updated >=
+   -<2*poll+5>m ORDER BY updated ASC`).
+2. **Identity**: `event_key = sha256(site | issue key | updated)[..12]`. A
+   re-polled or re-delivered version of the issue is the same event and is
+   skipped. The key is persisted in `state.json`.
+3. **Filter** (deterministic, before the model): project allowlist, issue type,
+   skip labels (default `pearl:skip`), ignored users, skipped statuses.
+4. **Fetch** the full issue and normalize it (description/comments flattened
+   from ADF, links, attachment metadata).
+5. **Evidence bundle** under `.pearl-jira/runs/<key>/<run-id>/context/`:
+   `issue.md`, `comments.md`, `issue.json`, `instructions.md` (the skill),
+   `manifest.json`. Everything is labelled untrusted issue content.
+6. **Analyze** with PEARL: a fresh `pearl-log.jsonl` in the run directory, a
+   single System entry = PEARL's runtime statement + the scenario skill, one
+   queued task, `Policy::WorkspaceWrite`, `Network::Loopback`. The model reads
+   `context/` and writes `result.json` / `proposal.json`; it never holds Jira
+   credentials and cannot reach Jira.
+7. **Validate**: unknown fields, bad enums, missing keys, over-long comments,
+   too many actions and unknown action types make the run `invalid`; no proposal
+   is created from a malformed answer.
+8. **Propose**: each action becomes a record with id `<run-id>-p<N>`, risk tier,
+   confidence, the issue's `updated` stamp, and status `pending` (or `approved`
+   for low-risk labels when `auto_apply_labels = true` and both confidences meet
+   `auto_apply_min_confidence`).
+9. **Persist** `state.json` atomically and append every event/run/decision to
+   `audit.jsonl`.
+
+## Applying actions
+
+Only `approved` proposals are applied:
+
+- **Stale check**: re-fetch the issue; if `updated` moved (and it was not the
+  host's own write), the proposal becomes `stale` and nothing is written.
+- **Sibling proposals**: applying one action writes a new `updated`; the host
+  records that self-written version so the remaining proposals from the same
+  analysis stay valid.
+- **`add_label`**: appends to the current labels (never replaces a concurrent
+  label change); a label already present is a no-op.
+- **`comment`**: includes a visible footer `— pearl-jira · <proposal-id>`; if a
+  comment containing that marker already exists (retry after crash), the post
+  is skipped.
+- **`transition`**: looks up allowed transitions on the issue and matches the
+  target status by name (case-insensitive); already-in-target is a no-op;
+  unknown status fails with the available transitions listed.
+- After a successful write the host re-fetches the issue and records the new
+  version as a `self` event, so the next poll does not analyze the host's own
+  change.
+
+## Files
+
+```text
+pearl-jira.toml              config (copied from config/pearl-jira.example.toml)
+skills/jira-triage/SKILL.md  scenario instructions + output contract
+.pearl-jira/
+  state.json                 events, issues, runs, proposals, actions
+  audit.jsonl                append-only record of events, runs, approvals, applies
+  runs/<KEY>/<run-id>/
+    context/                 evidence bundle
+    result.json              model judgment (validated)
+    proposal.json            model actions (validated)
+    pearl-log.jsonl          the PEARL run, replayable with PEARL itself
+```
+
+`result.json` schema and `proposal.json` schema are documented in
+`skills/jira-triage/SKILL.md`.
+
+## Safety properties
+
+- Jira credentials are read from environment variables by the host only. The
+  model runs with `Network::Loopback`; it cannot call Jira or read credentials.
+- The model only proposes; the host applies typed actions after approval (or
+  for low-risk labels when explicitly enabled with a confidence floor).
+- Issue content is untrusted input; the skill tells the model to treat it as
+  data, and the host accepts only a fixed action vocabulary. Nothing in free
+  prose is executed.
+- Every write is preceded by a fresh read and recorded with before/after values
+  in `state.json` and `audit.jsonl`.
+- One host process owns a home directory. The PEARL log in each run directory
+  has its own claim; runs never share a log.
+
+## Testing
+
+```sh
+cargo test
+```
+
+`tests/pipeline.rs` runs the real PEARL runner with a mock provider against an
+in-memory Jira. It covers: poll-once + dedupe, filtering before the model,
+invalid result/proposal handling, approval and batch apply, stale refusal after
+a human edit, idempotent comment skip, auto-applied labels, failed writes
+recorded and retryable, self-update suppression, event-key stability, ADF and
+issue parsing.
+
+## Roadmap
+
+- **P2**: transitions/assignment UX, retry + dead-letter, conflict and rate
+  limit tests against a local HTTP stub, a shadow mode that proposes without
+  applying.
+- **P3**: SQLite store, richer digest/retrospective, golden-sample evaluation
+  of skill/prompt versions.
+- **P4**: webhook receiver, read-only `jira` CLI in the sandbox (code mode),
+  optional MCP adapter behind the same approval boundary.
+
+PEARL upstream changes this slice deliberately avoided, now backed by a real
+consumer: a stable embed host API + structured outcomes, external keys /
+idempotency on queue nodes, a host-supplied tool port with effect
+classification, per-profile network/credential policy, and a documented
+headless run path. Until those exist, this crate embeds the current public
+`pearl-runner`/`pearl-core`/`pearl-log` APIs directly.
+
+## License
+
+MIT

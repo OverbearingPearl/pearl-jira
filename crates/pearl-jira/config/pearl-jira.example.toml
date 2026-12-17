@@ -1,0 +1,38 @@
+# Copy to pearl-jira.toml beside the working directory and adjust.
+
+[home]
+# State, runs and audit live here. Relative to this config file's directory.
+dir = ".pearl-jira"
+
+[jira]
+base_url = "https://your-site.atlassian.net"
+project = "PROJ"
+# Auth comes from the environment:
+#   JIRA_TOKEN (bearer / PAT) OR JIRA_EMAIL + JIRA_API_TOKEN (basic, Cloud)
+poll_minutes = 5
+# Old Jira (and most DC) use the default; Jira Cloud's newer search endpoint is
+# /rest/api/3/search/jql.
+search_path = "/rest/api/3/search"
+# jql = "project = PROJ AND updated >= -10m ORDER BY updated ASC"
+
+[filter]
+# Empty projects means [jira].project.
+projects = []
+issue_types = []
+skip_labels = ["pearl:skip"]
+ignore_users = []
+skip_statuses = ["Done", "Closed"]
+
+[profile]
+model = "deepseek-chat"
+# Empty uses PEARL_BASE_URL or DeepSeek's public endpoint. Credentials follow
+# PEARL's normal resolution (environment or ~/.authinfo).
+base_url = ""
+protocol = "openai-chat-completions"
+instructions_file = "skills/jira-triage/SKILL.md"
+# Tier 0: add labels automatically when confidence is high. Comments and
+# transitions always wait for approval in this version.
+auto_apply_labels = false
+auto_apply_min_confidence = 0.8
+max_actions = 12
+max_comment_chars = 8000

@@ -1,0 +1,40 @@
+[package]
+name = "pearl-jira"
+description = "A scenario host that uses PEARL to triage Jira issues: fetch, filter, analyze, propose, approve, apply, and report."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["jira", "automation", "agent", "cli", "triage"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "pearl-jira"
+path = "src/main.rs"
+
+[dependencies]
+pearl-core.workspace = true
+pearl-log.workspace = true
+pearl-runner.workspace = true
+pearl-provider.workspace = true
+pearl-protocols.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+clap.workspace = true
+hex.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[package.metadata.crates-io]

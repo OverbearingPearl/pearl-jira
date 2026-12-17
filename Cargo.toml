@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/OverbearingPearl/pearl-jira"
+authors = ["OverbearingPearl"]
+
+[workspace.dependencies]
+pearl-core = { path = "../../pearl-agent/crates/pearl-core", version = "0.10.3" }
+pearl-log = { path = "../../pearl-agent/crates/pearl-log", version = "0.10.3" }
+pearl-runner = { path = "../../pearl-agent/crates/pearl-runner", version = "0.10.3" }
+pearl-provider = { git = "https://github.com/OverbearingPearl/pearl-provider.git", rev = "a962c0aa888b8dab5f371e64e06d136d2c854c14", version = "0.5.1" }
+pearl-protocols = { git = "https://github.com/OverbearingPearl/pearl-provider.git", rev = "a962c0aa888b8dab5f371e64e06d136d2c854c14", version = "0.5.1" }
+anyhow = "1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+hex = "0.4"
+jiff = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+toml = "0.8"
+ureq = "2.12"
+tempfile = "3"
+
+[profile.dev.package."*"]
+debug = 0
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
