@@ -179,7 +179,7 @@ pagination with a cap, and the single-host state lock.
 ## Design record
 
 The boundary and its reasons are recorded in
-[`docs/decisions/0001-why-pearl-jira-is-a-separate-host.md`](../../docs/decisions/0001-why-pearl-jira-is-a-separate-host.md).
+[`docs/decisions/0001-why-pearl-jira-is-a-separate-host.md`](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0001-why-pearl-jira-is-a-separate-host.md).
 
 ## Roadmap
 
