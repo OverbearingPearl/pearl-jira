@@ -12,7 +12,11 @@ use std::time::Duration;
 #[derive(Debug, thiserror::Error)]
 pub enum JiraError {
     #[error("HTTP {status}: {message}")]
-    Http { status: u16, message: String },
+    Http {
+        status: u16,
+        message: String,
+        retry_after: Option<u64>,
+    },
     #[error("transport: {0}")]
     Transport(String),
     #[error("decode: {0}")]
@@ -98,6 +102,11 @@ pub struct RestJira {
     auth: Auth,
 }
 
+const MAX_ATTEMPTS: u32 = 4;
+const BASE_BACKOFF_MS: u64 = 250;
+const MAX_BACKOFF_MS: u64 = 8_000;
+const MAX_RETRY_AFTER_MS: u64 = 30_000;
+
 impl RestJira {
     pub fn new(base_url: &str, search_path: &str, auth: Auth) -> Result<Self, JiraError> {
         if base_url.trim().is_empty() {
@@ -124,54 +133,123 @@ impl RestJira {
         format!("{}{}", self.base, path)
     }
 
-    fn get(&self, url: &str, what: &str) -> Result<Value, JiraError> {
-        let response = self
-            .agent
-            .get(url)
-            .set("Authorization", &self.auth.header())
-            .set("Accept", "application/json")
-            .call()
-            .map_err(|e| map_ureq(e, what))?;
-        let text = response
-            .into_string()
-            .map_err(|e| JiraError::Decode(format!("{what}: {e}")))?;
-        serde_json::from_str(&text).map_err(|e| JiraError::Decode(format!("{what}: {e}")))
+    /// Retry a request on 429 or, for idempotent methods, 5xx and transport
+    /// errors. A POST is retried only on 429: the server refused it whole.
+    fn with_retry<T>(
+        &self,
+        idempotent: bool,
+        mut once: impl FnMut() -> Result<T, JiraError>,
+    ) -> Result<T, JiraError> {
+        let mut attempt = 0u32;
+        loop {
+            match once() {
+                Ok(value) => return Ok(value),
+                Err(error) => {
+                    attempt += 1;
+                    if attempt >= MAX_ATTEMPTS || !retryable(&error, idempotent) {
+                        return Err(error);
+                    }
+                    std::thread::sleep(Duration::from_millis(backoff_ms(&error, attempt)));
+                }
+            }
+        }
     }
 
-    fn send(&self, method: &str, url: &str, body: &Value, what: &str) -> Result<Value, JiraError> {
+    fn get_json(
+        &self,
+        url: &str,
+        query: &[(&str, String)],
+        what: &str,
+    ) -> Result<Value, JiraError> {
+        let auth = self.auth.header();
+        self.with_retry(true, || {
+            let mut request = self
+                .agent
+                .get(url)
+                .set("Authorization", &auth)
+                .set("Accept", "application/json");
+            for (key, value) in query {
+                request = request.query(key, value);
+            }
+            let response = request.call().map_err(|e| map_ureq(e, what))?;
+            let text = response
+                .into_string()
+                .map_err(|e| JiraError::Decode(format!("{what}: {e}")))?;
+            serde_json::from_str(&text).map_err(|e| JiraError::Decode(format!("{what}: {e}")))
+        })
+    }
+
+    fn send_json(
+        &self,
+        method: &str,
+        url: &str,
+        body: &Value,
+        what: &str,
+    ) -> Result<Value, JiraError> {
         let body =
             serde_json::to_string(body).map_err(|e| JiraError::Decode(format!("{what}: {e}")))?;
-        let request = match method {
-            "POST" => self.agent.post(url),
-            "PUT" => self.agent.put(url),
-            other => {
-                return Err(JiraError::Config(format!("unsupported method {other}")));
+        let auth = self.auth.header();
+        let idempotent = method != "POST";
+        self.with_retry(idempotent, || {
+            let request = match method {
+                "POST" => self.agent.post(url),
+                "PUT" => self.agent.put(url),
+                other => {
+                    return Err(JiraError::Config(format!("unsupported method {other}")));
+                }
+            };
+            let response = request
+                .set("Authorization", &auth)
+                .set("Accept", "application/json")
+                .set("Content-Type", "application/json")
+                .send_string(&body)
+                .map_err(|e| map_ureq(e, what))?;
+            let text = response
+                .into_string()
+                .map_err(|e| JiraError::Decode(format!("{what}: {e}")))?;
+            if text.trim().is_empty() {
+                return Ok(Value::Null);
             }
-        };
-        let response = request
-            .set("Authorization", &self.auth.header())
-            .set("Accept", "application/json")
-            .set("Content-Type", "application/json")
-            .send_string(&body)
-            .map_err(|e| map_ureq(e, what))?;
-        let text = response
-            .into_string()
-            .map_err(|e| JiraError::Decode(format!("{what}: {e}")))?;
-        if text.trim().is_empty() {
-            return Ok(Value::Null);
-        }
-        serde_json::from_str(&text).map_err(|e| JiraError::Decode(format!("{what}: {e}")))
+            serde_json::from_str(&text).map_err(|e| JiraError::Decode(format!("{what}: {e}")))
+        })
     }
+}
+
+fn retryable(error: &JiraError, idempotent: bool) -> bool {
+    match error {
+        JiraError::Http { status: 429, .. } => true,
+        JiraError::Http { status, .. } if (500..=599).contains(status) => idempotent,
+        JiraError::Transport(_) => idempotent,
+        _ => false,
+    }
+}
+
+fn backoff_ms(error: &JiraError, attempt: u32) -> u64 {
+    if let JiraError::Http {
+        retry_after: Some(secs),
+        ..
+    } = error
+    {
+        return secs.saturating_mul(1000).min(MAX_RETRY_AFTER_MS);
+    }
+    let shift = attempt.saturating_sub(1).min(10);
+    BASE_BACKOFF_MS
+        .saturating_mul(1u64 << shift)
+        .min(MAX_BACKOFF_MS)
 }
 
 fn map_ureq(error: ureq::Error, what: &str) -> JiraError {
     match error {
         ureq::Error::Status(status, response) => {
+            let retry_after = response
+                .header("Retry-After")
+                .and_then(|v| v.trim().parse::<u64>().ok());
             let body = response.into_string().unwrap_or_default();
             let body = crate::model::truncate(body.trim(), 600);
             JiraError::Http {
                 status,
                 message: format!("{what}: {body}"),
+                retry_after,
             }
         }
         ureq::Error::Transport(t) => JiraError::Transport(format!("{what}: {t}")),
@@ -528,55 +606,75 @@ const ISSUE_FIELDS: &str = "summary,description,issuetype,status,priority,assign
 
 impl JiraApi for RestJira {
     fn search(&self, jql: &str, max_results: u32) -> Result<Vec<IssueSummary>, JiraError> {
+        if max_results == 0 {
+            return Ok(Vec::new());
+        }
         let url = self.url(&self.search_path);
-        let response = self
-            .agent
-            .get(&url)
-            .set("Authorization", &self.auth.header())
-            .set("Accept", "application/json")
-            .query("jql", jql)
-            .query("maxResults", &max_results.min(100).to_string())
-            .query(
-                "fields",
-                "summary,status,updated,issuetype,labels,project,reporter",
-            )
-            .call()
-            .map_err(|e| map_ureq(e, "search"))?;
-        let text = response
-            .into_string()
-            .map_err(|e| JiraError::Decode(format!("search: {e}")))?;
-        let value: Value =
-            serde_json::from_str(&text).map_err(|e| JiraError::Decode(format!("search: {e}")))?;
-        parse_search(&value)
+        let page_size = max_results.min(100);
+        let fields = String::from("summary,status,updated,issuetype,labels,project,reporter");
+        let mut all: Vec<IssueSummary> = Vec::new();
+        let mut start_at: u32 = 0;
+        let mut next_token: Option<String> = None;
+        // Bound the loop even if a server keeps returning the same token.
+        for _ in 0..1000 {
+            let remaining = max_results - all.len() as u32;
+            let want = remaining.min(page_size).to_string();
+            let mut query: Vec<(&str, String)> = vec![
+                ("jql", jql.to_string()),
+                ("maxResults", want),
+                ("fields", fields.clone()),
+            ];
+            if let Some(token) = &next_token {
+                query.push(("nextPageToken", token.clone()));
+            } else if start_at > 0 {
+                query.push(("startAt", start_at.to_string()));
+            }
+            let value = self.get_json(&url, &query, "search")?;
+            let issues = parse_search(&value)?;
+            let got = issues.len();
+            all.extend(issues);
+            if all.len() as u32 >= max_results || got == 0 {
+                break;
+            }
+            // Jira Cloud's newer search endpoint pages with a token; the older
+            // one pages with startAt/total. Follow whichever shape answered.
+            if let Some(token) = value.get("nextPageToken").and_then(Value::as_str) {
+                if token.is_empty() {
+                    break;
+                }
+                next_token = Some(token.to_string());
+                continue;
+            }
+            if value.get("isLast").and_then(Value::as_bool) == Some(true) {
+                break;
+            }
+            start_at += got as u32;
+            if let Some(total) = value.get("total").and_then(Value::as_u64) {
+                if u64::from(start_at) >= total {
+                    break;
+                }
+            }
+        }
+        all.truncate(max_results as usize);
+        Ok(all)
     }
 
     fn issue(&self, key: &str) -> Result<Issue, JiraError> {
         let url = self.url(&format!("/rest/api/3/issue/{key}"));
-        let response = self
-            .agent
-            .get(&url)
-            .set("Authorization", &self.auth.header())
-            .set("Accept", "application/json")
-            .query("fields", ISSUE_FIELDS)
-            .call()
-            .map_err(|e| map_ureq(e, &format!("issue {key}")))?;
-        let text = response
-            .into_string()
-            .map_err(|e| JiraError::Decode(format!("issue {key}: {e}")))?;
-        let value: Value = serde_json::from_str(&text)
-            .map_err(|e| JiraError::Decode(format!("issue {key}: {e}")))?;
+        let query = [("fields", String::from(ISSUE_FIELDS))];
+        let value = self.get_json(&url, &query, &format!("issue {key}"))?;
         parse_issue(key, &value)
     }
 
     fn transitions(&self, key: &str) -> Result<Vec<Transition>, JiraError> {
         let url = self.url(&format!("/rest/api/3/issue/{key}/transitions"));
-        let value = self.get(&url, &format!("transitions {key}"))?;
+        let value = self.get_json(&url, &[], &format!("transitions {key}"))?;
         Ok(parse_transitions(&value))
     }
 
     fn add_comment(&self, key: &str, text: &str) -> Result<String, JiraError> {
         let url = self.url(&format!("/rest/api/3/issue/{key}/comment"));
-        let value = self.send(
+        let value = self.send_json(
             "POST",
             &url,
             &json!({"body": adf_document(text)}),
@@ -587,13 +685,13 @@ impl JiraApi for RestJira {
 
     fn update_fields(&self, key: &str, fields: Value) -> Result<(), JiraError> {
         let url = self.url(&format!("/rest/api/3/issue/{key}"));
-        let _ = self.send("PUT", &url, &json!({"fields": fields}), "update fields")?;
+        let _ = self.send_json("PUT", &url, &json!({"fields": fields}), "update fields")?;
         Ok(())
     }
 
     fn transition(&self, key: &str, transition_id: &str) -> Result<(), JiraError> {
         let url = self.url(&format!("/rest/api/3/issue/{key}/transitions"));
-        let _ = self.send(
+        let _ = self.send_json(
             "POST",
             &url,
             &json!({"transition": {"id": transition_id}}),

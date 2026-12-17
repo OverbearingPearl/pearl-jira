@@ -126,6 +126,7 @@ impl JiraApi for FakeJira {
             .ok_or_else(|| JiraError::Http {
                 status: 404,
                 message: format!("no issue {key}"),
+                retry_after: None,
             })
     }
 
@@ -188,6 +189,7 @@ impl JiraApi for FakeJira {
             .ok_or_else(|| JiraError::Http {
                 status: 400,
                 message: String::from("unknown transition"),
+                retry_after: None,
             })?;
         let stamp = Self::bump(&mut inner);
         let issue = inner.issues.get_mut(key).unwrap();

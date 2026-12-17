@@ -148,8 +148,9 @@ impl<P: Provider + Send + Sync> Host<P> {
                     continue;
                 }
             };
-            // The fetched issue carries the authoritative `updated`; a change
-            // between search and fetch gets its own key and may already be seen.
+            // The fetched issue carries the authoritative `updated`; a
+            // change between search and fetch gets its own key and may
+            // already be seen.
             let key = event_key(&site, &issue.key, &issue.updated);
             if self.store.has_event(&key) {
                 report.duplicate += 1;
@@ -563,8 +564,9 @@ impl<P: Provider + Send + Sync> Host<P> {
         Ok(ids.len())
     }
 
-    /// Apply every approved proposal, or exactly the named ones (which must be
-    /// approved). A failure is recorded against its proposal and the rest go on.
+    /// Apply every approved proposal, or exactly the named ones (which must
+    /// be approved). A failure is recorded against its proposal and the rest
+    /// go on.
     pub fn apply(&mut self, ids: &[String]) -> Result<ApplyReport> {
         let targets: Vec<String> = if ids.is_empty() {
             let mut list: Vec<ProposalRecord> = self

@@ -1,3 +1,5 @@
 /target
 .pearl-jira/
 *.tmp
+/dist
+/ci/*.log

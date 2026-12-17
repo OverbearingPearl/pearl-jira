@@ -11,9 +11,9 @@ repository = "https://github.com/OverbearingPearl/pearl-jira"
 authors = ["OverbearingPearl"]
 
 [workspace.dependencies]
-pearl-core = { path = "../../pearl-agent/crates/pearl-core", version = "0.10.3" }
-pearl-log = { path = "../../pearl-agent/crates/pearl-log", version = "0.10.3" }
-pearl-runner = { path = "../../pearl-agent/crates/pearl-runner", version = "0.10.3" }
+pearl-core = { path = "../pearl-agent/crates/pearl-core", version = "0.10.3" }
+pearl-log = { path = "../pearl-agent/crates/pearl-log", version = "0.10.3" }
+pearl-runner = { path = "../pearl-agent/crates/pearl-runner", version = "0.10.3" }
 pearl-provider = { git = "https://github.com/OverbearingPearl/pearl-provider.git", rev = "a962c0aa888b8dab5f371e64e06d136d2c854c14", version = "0.5.1" }
 pearl-protocols = { git = "https://github.com/OverbearingPearl/pearl-provider.git", rev = "a962c0aa888b8dab5f371e64e06d136d2c854c14", version = "0.5.1" }
 anyhow = "1"

@@ -5,10 +5,11 @@
 //! operator is also appended to `audit.jsonl`, which is never rewritten.
 
 use crate::model::{ActionRecord, EventRecord, IssueState, ProposalRecord, RunRecord};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -27,9 +28,80 @@ pub struct State {
     pub last_poll_at: Option<i64>,
 }
 
+/// An exclusive claim on one home directory, taken beside `state.json`.
+/// A second host on the same home refuses instead of overwriting the first.
+struct StateLock {
+    path: PathBuf,
+}
+
+impl Drop for StateLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+fn process_alive(pid: u32) -> bool {
+    #[cfg(unix)]
+    {
+        std::process::Command::new("kill")
+            .arg("-0")
+            .arg(pid.to_string())
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(true)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        true
+    }
+}
+
+fn acquire_lock(base: &Path) -> Result<StateLock> {
+    let path = base.join("state.lock");
+    for attempt in 0..2 {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                let _ = writeln!(file, "{}", std::process::id());
+                return Ok(StateLock { path });
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                let holder = std::fs::read_to_string(&path)
+                    .ok()
+                    .and_then(|text| text.trim().parse::<u32>().ok());
+                let alive = holder.map(process_alive).unwrap_or(true);
+                if !alive && attempt == 0 {
+                    let _ = std::fs::remove_file(&path);
+                    continue;
+                }
+                let who = holder
+                    .map(|pid| format!(" (pid {pid})"))
+                    .unwrap_or_default();
+                return Err(anyhow!(
+                    "{} is in use by another pearl-jira{who}; remove {} if that process is gone",
+                    base.display(),
+                    path.display()
+                ));
+            }
+            Err(e) => {
+                return Err(e).with_context(|| format!("taking lock {}", path.display()));
+            }
+        }
+    }
+    Err(anyhow!(
+        "could not take the state lock in {}",
+        base.display()
+    ))
+}
+
 pub struct Store {
     base: PathBuf,
     pub state: State,
+    _lock: StateLock,
 }
 
 impl Store {
@@ -37,6 +109,7 @@ impl Store {
         let base = base.as_ref().to_path_buf();
         std::fs::create_dir_all(&base)
             .with_context(|| format!("creating host home {}", base.display()))?;
+        let lock = acquire_lock(&base)?;
         let path = base.join("state.json");
         let state = match std::fs::read_to_string(&path) {
             Ok(text) => serde_json::from_str(&text)
@@ -44,7 +117,11 @@ impl Store {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => State::default(),
             Err(e) => return Err(e).with_context(|| format!("reading state {}", path.display())),
         };
-        Ok(Self { base, state })
+        Ok(Self {
+            base,
+            state,
+            _lock: lock,
+        })
     }
 
     pub fn base(&self) -> &Path {
@@ -71,7 +148,6 @@ impl Store {
             "detail": detail,
         });
         let path = self.base.join("audit.jsonl");
-        use std::io::Write;
         let mut file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)

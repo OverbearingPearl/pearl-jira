@@ -29,12 +29,12 @@ struct Cli {
 enum Command {
     /// Run one poll: search, filter, analyze, store proposals.
     Poll {
-        #[arg(long, default_value_t = 50)]
+        #[arg(long, default_value_t = 500)]
         max: u32,
     },
     /// Poll forever (Ctrl-C to stop).
     Serve {
-        #[arg(long, default_value_t = 50)]
+        #[arg(long, default_value_t = 500)]
         max: u32,
         /// Override the poll interval for development.
         #[arg(long)]

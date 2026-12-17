@@ -1,0 +1,29 @@
+# Project policy for the ci-rust check suite. Owned by this repository; the
+# suite in ci/ is shared and gets replaced, this file does not. Deep-merged
+# over ci/config.toml, so anything set here wins.
+
+crate-prefix = "pearl"
+main-crate = "pearl-jira"
+msrv = "1.89"
+
+# The scenario host is the only crate here; it sits above the PEARL family it
+# embeds, which live outside this repository and are not part of the layer
+# table.
+[layers]
+order = ["product"]
+[layers.members]
+product = ["pearl-jira"]
+
+[[banned]]
+pattern = "\\bdbg!\\s*\\("
+suggestion = "remove the dbg! macro before committing"
+
+[size]
+directories = ["crates"]
+window = 4
+large = 300
+shown = 20
+skip = ["^//", "^use ", "^#\\["]
+
+[coverage]
+directories = ["crates"]

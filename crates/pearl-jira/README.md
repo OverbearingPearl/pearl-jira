@@ -10,7 +10,8 @@ is embedded as the engine for the one judgment step: one run is one PEARL log
 and one task in a run directory, with the runtime sandbox, tools, fold and cost
 accounting unchanged.
 
-This repository is the P0 + P1 slice from the plan:
+This repository carries the P0 + P1 slice from the plan, plus the reliability
+floor needed for a 0.1.0 release:
 
 - polling + idempotent event identity
 - deterministic filters
@@ -19,17 +20,23 @@ This repository is the P0 + P1 slice from the plan:
 - strict validation of `result.json` and `proposal.json`
 - approval queue (CLI) and applier with conflict checks, idempotent comments,
   and a self-update marker so the host never analyzes its own writes
+- search pagination across both Jira search shapes (`startAt`/`total` and
+  `nextPageToken`), bounded by `--max` (default 500)
+- retry with backoff for 429 and idempotent 5xx, honoring `Retry-After`
+- single-host state lock so two processes cannot overwrite one home
 - file-backed state + append-only audit log
 - basic stats and a Markdown digest
 
 Not yet built: webhooks, a Web approval UI, a read-only `jira` CLI inside the
-sandbox (code mode), automatic retries/dead-letter, multi-site, and a SQLite
-store. See [Roadmap](#roadmap).
+sandbox (code mode), a dead-letter queue, multi-site, and a SQLite store. See
+[Roadmap](#roadmap).
 
 ## Quick start
 
 ```sh
-cp config/pearl-jira.example.toml pearl-jira.toml
+cp crates/pearl-jira/config/pearl-jira.example.toml pearl-jira.toml
+# the config resolves instructions_file against its own directory
+cp -R crates/pearl-jira/skills .
 $EDITOR pearl-jira.toml
 
 # Jira credentials (host process only; never exposed to the model)
@@ -73,7 +80,9 @@ Commands that do not contact Jira (`list`, `show`, `approve` without
    -<2*poll+5>m ORDER BY updated ASC`).
 2. **Identity**: `event_key = sha256(site | issue key | updated)[..12]`. A
    re-polled or re-delivered version of the issue is the same event and is
-   skipped. The key is persisted in `state.json`.
+   skipped. The key is persisted in `state.json`. Search pages until it has
+   every matching issue or reaches `--max`; a JQL window wider than one page
+   never silently drops the tail.
 3. **Filter** (deterministic, before the model): project allowlist, issue type,
    skip labels (default `pearl:skip`), ignored users, skipped statuses.
 4. **Fetch** the full issue and normalize it (description/comments flattened
@@ -152,7 +161,8 @@ skills/jira-triage/SKILL.md  scenario instructions + output contract
 ## Testing
 
 ```sh
-cargo test
+make lint
+make test
 ```
 
 `tests/pipeline.rs` runs the real PEARL runner with a mock provider against an
@@ -162,11 +172,19 @@ a human edit, idempotent comment skip, auto-applied labels, failed writes
 recorded and retryable, self-update suppression, event-key stability, ADF and
 issue parsing.
 
+`tests/reliability.rs` drives the real HTTP client against a local stub: 429
+with `Retry-After`, a 503 retry, legacy `startAt` pagination, `nextPageToken`
+pagination with a cap, and the single-host state lock.
+
+## Design record
+
+The boundary and its reasons are recorded in
+[`docs/decisions/0001-why-pearl-jira-is-a-separate-host.md`](../../docs/decisions/0001-why-pearl-jira-is-a-separate-host.md).
+
 ## Roadmap
 
-- **P2**: transitions/assignment UX, retry + dead-letter, conflict and rate
-  limit tests against a local HTTP stub, a shadow mode that proposes without
-  applying.
+- **P2**: transitions/assignment UX, dead-letter handling, a shadow mode that
+  proposes without applying, a real-site smoke checklist.
 - **P3**: SQLite store, richer digest/retrospective, golden-sample evaluation
   of skill/prompt versions.
 - **P4**: webhook receiver, read-only `jira` CLI in the sandbox (code mode),
