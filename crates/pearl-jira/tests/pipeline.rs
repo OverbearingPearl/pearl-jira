@@ -240,6 +240,17 @@ impl Provider for MockProvider {
     }
 }
 
+struct AnswerProvider;
+
+impl Provider for AnswerProvider {
+    async fn complete(&self, _request: CompletionRequest) -> Result<Completion, ProviderError> {
+        Ok(Completion::text(
+            "Severity is high because the login flow is blocked for every user.",
+            "mock",
+        ))
+    }
+}
+
 // ---------- fixtures ----------
 
 fn sample_issue(key: &str) -> Issue {
@@ -369,16 +380,25 @@ impl JiraApi for ArcJira {
     }
 }
 
+fn make_host_with<P: Provider + Send + Sync>(
+    dir: &std::path::Path,
+    issue: Issue,
+    provider: P,
+    auto_labels: bool,
+) -> (Host<P>, Arc<FakeJira>) {
+    let fake = Arc::new(FakeJira::new(issue));
+    let api: Box<dyn JiraApi> = Box::new(ArcJira(fake.clone()));
+    let host = Host::new(test_loaded(dir, auto_labels), api, Arc::new(provider)).unwrap();
+    (host, fake)
+}
+
 fn make_host(
     dir: &std::path::Path,
     issue: Issue,
     mock: MockProvider,
     auto_labels: bool,
 ) -> (Host<MockProvider>, Arc<FakeJira>) {
-    let fake = Arc::new(FakeJira::new(issue));
-    let api: Box<dyn JiraApi> = Box::new(ArcJira(fake.clone()));
-    let host = Host::new(test_loaded(dir, auto_labels), api, Arc::new(mock)).unwrap();
-    (host, fake)
+    make_host_with(dir, issue, mock, auto_labels)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -760,4 +780,89 @@ fn filter_rejects_skip_label_and_foreign_project() {
 
     let clean = sample_issue("PROJ-2");
     assert!(filter_issue(&loaded.config, &clean).keep);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn amend_rewrites_a_pending_comment_before_apply() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut host, fake) = make_host(
+        tmp.path(),
+        sample_issue("PROJ-8"),
+        MockProvider {
+            result: GOOD_RESULT.to_string(),
+            proposal: Some(GOOD_PROPOSAL.to_string()),
+        },
+        false,
+    );
+    host.poll_once(50).await.unwrap();
+    let comment = host
+        .proposals(Some(ProposalStatus::Pending))
+        .into_iter()
+        .find(|p| p.action.kind() == "comment")
+        .unwrap();
+    host.amend_comment(
+        &comment.id,
+        "Could you share the browser version and a HAR file?",
+    )
+    .unwrap();
+    let amended = host.store.state.proposals.get(&comment.id).unwrap();
+    assert_eq!(
+        amended.action,
+        pearl_jira::model::Action::Comment {
+            body: String::from("Could you share the browser version and a HAR file?"),
+        }
+    );
+    assert_eq!(amended.status, ProposalStatus::Pending);
+    host.approve(&[comment.id.clone()], false, "alice").unwrap();
+    let report = host.apply(&[]).unwrap();
+    assert_eq!(report.applied, 1);
+    let posted = fake
+        .issue_of("PROJ-8")
+        .comments
+        .last()
+        .unwrap()
+        .body
+        .clone();
+    assert!(posted.contains("HAR file"), "{posted}");
+    assert!(!posted.contains("which browser and version"), "{posted}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ask_answers_read_only_from_the_latest_bundle_without_touching_jira() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut first, fake) = make_host(
+        tmp.path(),
+        sample_issue("PROJ-9"),
+        MockProvider {
+            result: GOOD_RESULT.to_string(),
+            proposal: Some(GOOD_PROPOSAL.to_string()),
+        },
+        false,
+    );
+    first.poll_once(50).await.unwrap();
+    let proposal_count = first.store.state.proposals.len();
+    drop(first);
+
+    let (mut second, _fake) =
+        make_host_with(tmp.path(), sample_issue("PROJ-9"), AnswerProvider, false);
+    let answer = second
+        .ask("PROJ-9", "Why is the severity high?", None)
+        .await
+        .unwrap();
+    assert!(answer.contains("Severity is high"), "{answer}");
+    assert_eq!(second.store.state.proposals.len(), proposal_count);
+    assert!(second.store.state.actions.is_empty());
+    assert!(second.store.state.runs.len() == 1);
+    assert!(fake.writes().is_empty(), "ask must not write to Jira");
+
+    let discussions = second.store.base().join("discussions").join("PROJ-9");
+    let entry = std::fs::read_dir(&discussions)
+        .unwrap()
+        .next()
+        .expect("a discussion directory")
+        .unwrap()
+        .path();
+    assert!(entry.join("pearl-log.jsonl").exists());
+    assert!(entry.join("context/issue.md").exists());
+    assert!(entry.join("result.json").exists());
 }

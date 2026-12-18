@@ -16,9 +16,7 @@ name = "pearl-jira"
 path = "src/main.rs"
 
 [dependencies]
-pearl-core.workspace = true
-pearl-log.workspace = true
-pearl-runner.workspace = true
+pearl-host.workspace = true
 pearl-provider.workspace = true
 pearl-protocols.workspace = true
 anyhow.workspace = true

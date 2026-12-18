@@ -37,21 +37,23 @@ Jira, filters, approvals, side effects and statistics, and embeds PEARL only
 for the judgment step. There is no TUI queue or free-form conversation; the
 person sets policy and approves proposals in batches.
 
-**Dependency.** `pearl-jira` depends on published PEARL crates (`pearl-runner`,
-`pearl-core`, `pearl-log`, `pearl-provider`, `pearl-protocols`). It does not
-launch the `pearl` binary, share a queue or log with `pearl-agent`, or add Jira
-code to `pearl-agent`.
+**Dependency.** `pearl-jira` depends on published PEARL crates: `pearl-host`
+for the run, plus `pearl-provider` and `pearl-protocols` for the model wire. It
+does not launch the `pearl` binary, share a queue or log with `pearl-agent`, or
+add Jira code to `pearl-agent`.
 
 **Communication.** Everything between the host and PEARL is an in-process
-library call: the host builds a `Queue`, a per-run `Store` and a provider
-`Client`, then calls `Runner::run`. The handoff is the run directory on disk:
-the host writes `context/` and one task, PEARL writes `pearl-log.jsonl`, and
-the model writes `result.json` / `proposal.json` with its ordinary `write`
-tool; the host reads and validates those files. There is no socket, RPC or
-daemon between the two, and the model runs with `Network::Loopback`. Jira is
-reached only by the host over HTTPS; the model endpoint is reached through
-`pearl-provider` from inside PEARL. The user reaches the host through its CLI
-and `.pearl-jira/` state files.
+library call through `pearl-host`: the host builds a `RunRequest` (run
+directory, launch mark, skill instructions, one keyed task) and calls
+`run_once`. `pearl-host` opens the log, writes the ground, places the task,
+runs it and returns a structured `RunOutcome`. The handoff is the run directory
+on disk: the host writes `context/` and one task, PEARL writes
+`pearl-log.jsonl`, and the model writes `result.json` / `proposal.json` with
+its ordinary `write` tool; the host reads and validates those files. There is
+no socket, RPC or daemon between the two, and the model runs with
+`Network::Loopback`. Jira is reached only by the host over HTTPS; the model
+endpoint is reached through `pearl-provider` from inside PEARL. The user
+reaches the host through its CLI and `.pearl-jira/` state files.
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "linear", "htmlLabels": false, "nodeSpacing": 40, "rankSpacing": 60, "padding": 12}}}%%
@@ -69,6 +71,7 @@ flowchart TB
 
     subgraph pearl_layer["PEARL embedded as a library"]
         direction LR
+        host("pearl-host")
         runner("pearl-runner")
         core("pearl-core")
         log("pearl-log")
@@ -86,7 +89,8 @@ flowchart TB
     pipeline --> state
     gate --> state
     gate --> jira
-    pipeline -->|"context/ + one task"| runner
+    pipeline -->|"context/ + one task"| host
+    host --> runner
     runner --> core
     runner --> log
     runner --> tools
@@ -97,7 +101,7 @@ flowchart TB
     style pearl_layer fill:transparent,stroke-width:1.2px
 
     class cli,pipeline,gate,state crate;
-    class core,log,runner,tools external;
+    class core,host,log,runner,tools external;
     class jira,model,user external;
 ```
 
@@ -107,13 +111,17 @@ asynchronous: you configure it once, let it poll, review pending proposals,
 apply them, and read statistics or a digest. The model only proposes; Jira
 writes happen after approval because they cannot be undone like files.
 
-This repository carries the P0 + P1 slice from the plan, plus the reliability
-floor needed for a 0.1.0 release:
+This repository carries the P0 + P1 slice from the plan, the `pearl-host`
+run boundary, and the reliability floor needed for a 0.2.0 release:
 
 - polling + idempotent event identity
 - deterministic filters
 - evidence bundle written to disk
-- analysis through `pearl-runner` with a mockable provider
+- one-run analysis through `pearl-host` with a mockable provider and a
+  structured outcome
+- one-shot read-only follow-up (`ask`) in a separate discussion log, and
+  `amend` to rewrite a pending comment before approval
+- no TUI: the host is a batch CLI
 - strict validation of `result.json` and `proposal.json`
 - approval queue (CLI) and applier with conflict checks, idempotent comments,
   and a self-update marker so the host never analyzes its own writes
@@ -152,6 +160,10 @@ cargo build --release
 ./target/release/pearl-jira --config pearl-jira.toml approve --all --by alice
 ./target/release/pearl-jira --config pearl-jira.toml apply
 ./target/release/pearl-jira --config pearl-jira.toml stats
+
+# follow-ups and edits without a TUI
+./target/release/pearl-jira --config pearl-jira.toml ask PROJ-123 "why was this rated high?"
+./target/release/pearl-jira --config pearl-jira.toml amend <proposal-id> --body "…"
 ```
 
 `serve` polls on the configured interval until Ctrl-C:
@@ -202,6 +214,20 @@ Commands that do not contact Jira (`list`, `show`, `approve` without
 9. **Persist** `state.json` atomically and append every event/run/decision to
    `audit.jsonl`.
 
+## Asking and editing
+
+`pearl-jira ask <KEY> "question"` answers a one-shot question from the latest
+finished analysis in a read-only PEARL run. It copies the evidence bundle and
+the result/proposal files into
+`.pearl-jira/discussions/<KEY>/<timestamp>-ask/`, leaves the original run log
+untouched, and changes neither proposals nor Jira. `--run <run-id>` chooses an
+older run.
+
+`pearl-jira amend <proposal-id> --body "…"` rewrites a pending comment
+proposal before it is approved; the proposal stays pending and audited.
+Neither command opens a TUI. For deep code work, hand the evidence directory to
+`pearl-agent` if you have it installed.
+
 ## Applying actions
 
 Only `approved` proposals are applied:
@@ -236,6 +262,11 @@ skills/jira-triage/SKILL.md  scenario instructions + output contract
     result.json              model judgment (validated)
     proposal.json            model actions (validated)
     pearl-log.jsonl          the PEARL run, replayable with PEARL itself
+  discussions/<KEY>/<timestamp>-ask/
+    context/                 copied evidence bundle
+    result.json              copied judgment
+    proposal.json            copied actions
+    pearl-log.jsonl          the read-only question run
 ```
 
 `result.json` schema and `proposal.json` schema are documented in
@@ -254,6 +285,8 @@ skills/jira-triage/SKILL.md  scenario instructions + output contract
   in `state.json` and `audit.jsonl`.
 - One host process owns a home directory. The PEARL log in each run directory
   has its own claim; runs never share a log.
+- `ask` runs with `Policy::ReadOnly` on a copied bundle and never mutates the
+  original run or the proposal queue.
 
 ## Testing
 
@@ -276,7 +309,9 @@ pagination with a cap, and the single-host state lock.
 ## Design record
 
 The boundary and its reasons are recorded in
-[`docs/decisions/0001-why-pearl-jira-is-a-separate-host.md`](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0001-why-pearl-jira-is-a-separate-host.md).
+[`docs/decisions/0001-why-pearl-jira-is-a-separate-host.md`](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0001-why-pearl-jira-is-a-separate-host.md),
+and the no-TUI / follow-up shape in
+[`docs/decisions/0002-why-pearl-jira-has-no-tui.md`](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0002-why-pearl-jira-has-no-tui.md).
 
 ## Roadmap
 
@@ -287,12 +322,11 @@ The boundary and its reasons are recorded in
 - **P4**: webhook receiver, read-only `jira` CLI in the sandbox (code mode),
   optional MCP adapter behind the same approval boundary.
 
-PEARL upstream changes this slice deliberately avoided, now backed by a real
-consumer: a stable embed host API + structured outcomes, external keys /
-idempotency on queue nodes, a host-supplied tool port with effect
-classification, per-profile network/credential policy, and a documented
-headless run path. Until those exist, this crate embeds the current public
-`pearl-runner`/`pearl-core`/`pearl-log` APIs directly.
+The run now goes through `pearl-host` (ADR 122 in `pearl-agent`): a stable
+embedding face with structured outcomes and external keys. Remaining upstream
+work this host will keep asking for: a host-supplied tool port with effect
+classes, per-profile network and credential policy, and a documented headless
+service path.
 
 ## License
 

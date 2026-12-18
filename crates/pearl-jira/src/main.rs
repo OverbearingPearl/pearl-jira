@@ -7,6 +7,7 @@ use pearl_jira::host::Host;
 use pearl_jira::jira::{Auth, RestJira};
 use pearl_jira::model::{ProposalRecord, ProposalStatus, RunOutcome, clock};
 use pearl_provider::Provider;
+use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -47,6 +48,21 @@ enum Command {
         /// ignore the filter.
         #[arg(long)]
         force: bool,
+    },
+    /// Ask one read-only follow-up question about an analyzed issue.
+    Ask {
+        key: String,
+        /// Question words. When omitted, the question is read from stdin.
+        question: Vec<String>,
+        /// Answer about this run instead of the latest finished one.
+        #[arg(long)]
+        run: Option<String>,
+    },
+    /// Change a pending comment proposal's body before it is approved.
+    Amend {
+        id: String,
+        #[arg(long)]
+        body: String,
     },
     /// List proposals (default: all statuses).
     List {
@@ -100,13 +116,41 @@ async fn main() -> Result<()> {
             | Command::Apply { .. }
             | Command::Approve { apply: true, .. }
     );
+    let needs_model = matches!(
+        &cli.command,
+        Command::Poll { .. }
+            | Command::Serve { .. }
+            | Command::Analyze { .. }
+            | Command::Ask { .. }
+    );
     if needs_jira {
         let mut host = build_host(loaded)?;
+        dispatch(&mut host, cli.command).await
+    } else if needs_model {
+        let mut host = build_model_host(loaded)?;
         dispatch(&mut host, cli.command).await
     } else {
         let mut host = build_offline_host(loaded)?;
         dispatch(&mut host, cli.command).await
     }
+}
+
+fn question_text(parts: &[String]) -> Result<String> {
+    if !parts.is_empty() {
+        return Ok(parts.join(" "));
+    }
+    let mut stdin = std::io::stdin();
+    if stdin.is_terminal() {
+        bail!("give a question after the issue key or pipe one on stdin");
+    }
+    let mut text = String::new();
+    stdin
+        .read_to_string(&mut text)
+        .context("reading the question from stdin")?;
+    if text.trim().is_empty() {
+        bail!("the question from stdin was empty");
+    }
+    Ok(text)
 }
 
 async fn dispatch<P: Provider + Send + Sync>(host: &mut Host<P>, command: Command) -> Result<()> {
@@ -178,6 +222,15 @@ async fn dispatch<P: Provider + Send + Sync>(host: &mut Host<P>, command: Comman
             if run.outcome != RunOutcome::Done {
                 bail!("analysis did not finish cleanly");
             }
+        }
+        Command::Ask { key, question, run } => {
+            let question = question_text(&question)?;
+            let answer = host.ask(&key, &question, run.as_deref()).await?;
+            println!("{answer}");
+        }
+        Command::Amend { id, body } => {
+            host.amend_comment(&id, &body)?;
+            println!("amended {id}");
         }
         Command::List { status, json } => {
             let status = match status {
@@ -365,15 +418,23 @@ fn empty_endpoint() -> String {
     String::new()
 }
 
-fn build_host(loaded: Loaded) -> Result<Host<RealProvider>> {
+fn real_provider(loaded: &Loaded) -> Result<RealProvider> {
     let base = loaded.provider_base_url();
-    let profile = loaded.config.profile.clone();
-    let protocol: pearl_protocols::Protocol = profile
+    let protocol: pearl_protocols::Protocol = loaded
+        .config
+        .profile
         .protocol
         .parse()
         .map_err(|e: String| anyhow!("{e}"))?;
-    let provider: RealProvider =
-        pearl_protocols::Client::new(protocol, base, empty_endpoint as fn() -> String);
+    Ok(pearl_protocols::Client::new(
+        protocol,
+        base,
+        empty_endpoint as fn() -> String,
+    ))
+}
+
+fn build_host(loaded: Loaded) -> Result<Host<RealProvider>> {
+    let provider = real_provider(&loaded)?;
     let auth = Auth::from_env().map_err(|e| anyhow!("{e}"))?;
     let api = RestJira::new(
         &loaded.config.jira.base_url,
@@ -382,4 +443,9 @@ fn build_host(loaded: Loaded) -> Result<Host<RealProvider>> {
     )
     .map_err(|e| anyhow!("{e}"))?;
     Host::new(loaded, Box::new(api), Arc::new(provider))
+}
+
+fn build_model_host(loaded: Loaded) -> Result<Host<RealProvider>> {
+    let provider = real_provider(&loaded)?;
+    Host::new(loaded, Box::new(OfflineJira), Arc::new(provider))
 }

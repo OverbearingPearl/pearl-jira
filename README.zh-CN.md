@@ -27,9 +27,9 @@
 
 **角色：** `pearl-agent` 是通用的交互式产品：人在终端队列里写任务、启动、看报告，并能在运行过程中修改和纠偏。`pearl-jira` 是场景宿主：触发、Jira 访问、过滤、审批、副作用和统计都归它管，PEARL 只负责其中“判断”这一步。这里没有 TUI 队列，也没有自由对话；人只需要定策略、成批审批提案。
 
-**依赖：** `pearl-jira` 依赖已发布的 PEARL crates（`pearl-runner`、`pearl-core`、`pearl-log`、`pearl-provider`、`pearl-protocols`）。它不启动 `pearl` 二进制，不和 `pearl-agent` 共享队列或日志，也不会把 Jira 相关代码写进 `pearl-agent`。
+**依赖：** `pearl-jira` 依赖已发布的 PEARL crates：运行走 `pearl-host`，模型通信走 `pearl-provider` 和 `pearl-protocols`。它不启动 `pearl` 二进制，不和 `pearl-agent` 共享队列或日志，也不会把 Jira 相关代码写进 `pearl-agent`。
 
-**通信：** 宿主和 PEARL 之间全部是进程内库调用：宿主构造 `Queue`、本次运行专用的 `Store` 和 provider `Client`，然后调用 `Runner::run`。两者真正的交接面是磁盘上的运行目录：宿主写入 `context/` 和一个任务，PEARL 写 `pearl-log.jsonl`，模型用普通的 `write` 工具写出 `result.json` / `proposal.json`，宿主再读取并校验这些文件。中间没有 socket、RPC 或守护进程，模型运行时网络只允许 `Network::Loopback`。Jira 只有宿主通过 HTTPS 访问；模型端点由 PEARL 内部的 `pearl-provider` 访问。用户则通过宿主 CLI 和 `.pearl-jira/` 下的状态文件与它打交道。
+**通信：** 宿主和 PEARL 之间全部是经过 `pearl-host` 的进程内库调用：宿主构造 `RunRequest`（运行目录、launch 标记、场景 skill、一个带 key 的任务）并调用 `run_once`；`pearl-host` 负责打开日志、写入 ground、入队并运行任务，返回结构化的 `RunOutcome`。两者真正的交接面仍是磁盘上的运行目录：宿主写入 `context/` 和一个任务，PEARL 写 `pearl-log.jsonl`，模型用普通的 `write` 工具写出 `result.json` / `proposal.json`，宿主再读取并校验这些文件。中间没有 socket、RPC 或守护进程，模型运行时网络只允许 `Network::Loopback`。Jira 只有宿主通过 HTTPS 访问；模型端点由 PEARL 内部的 `pearl-provider` 访问。用户则通过宿主 CLI 和 `.pearl-jira/` 下的状态文件与它打交道。
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "linear", "htmlLabels": false, "nodeSpacing": 40, "rankSpacing": 60, "padding": 12}}}%%
@@ -47,6 +47,7 @@ flowchart TB
 
     subgraph pearl_layer["PEARL（作为库嵌入）"]
         direction LR
+        host("pearl-host")
         runner("pearl-runner")
         core("pearl-core")
         log("pearl-log")
@@ -64,7 +65,8 @@ flowchart TB
     pipeline --> state
     gate --> state
     gate --> jira
-    pipeline -->|"context/ + 一个任务"| runner
+    pipeline -->|"context/ + 一个任务"| host
+    host --> runner
     runner --> core
     runner --> log
     runner --> tools
@@ -75,18 +77,20 @@ flowchart TB
     style pearl_layer fill:transparent,stroke-width:1.2px
 
     class cli,pipeline,gate,state crate;
-    class core,log,runner,tools external;
+    class core,host,log,runner,tools external;
     class jira,model,user external;
 ```
 
 **使用体感：** `pearl-agent` 是同步的：你边跑边看、边指挥，文件改动还能撤回。`pearl-jira` 是异步的：配置一次，让它定时轮询；你成批看提案、审批、应用，再看统计和摘要。模型只负责提案；Jira 写入必须在审批之后执行，因为它不像文件那样能撤销。
 
-本仓库包含方案中的 P0 + P1 阶段，外加 `0.1.0` 发布所需的可靠性底座：
+本仓库包含方案中的 P0 + P1 阶段、`pearl-host` 运行边界，以及 `0.2.0` 发布所需的可靠性底座：
 
 - 轮询 + 幂等事件标识
 - 确定性过滤
 - 写入磁盘的证据包
-- 通过 `pearl-runner` 做分析，provider 可替换成 mock
+- 通过 `pearl-host` 完成单次分析，provider 可替换成 mock，返回结构化结果
+- 只读的一次性追问（`ask`，写入独立讨论日志）以及在审批前改写评论的 `amend`
+- 不做 TUI：宿主就是一个批处理 CLI
 - 对 `result.json`、`proposal.json` 做严格校验
 - 审批队列（CLI）与应用器：冲突检查、评论去重，并把自己写入的版本记成 `self` 事件，避免下一轮把自己的改动当成新事件重复分析
 - 兼容两种 Jira 搜索分页（`startAt`/`total` 与 `nextPageToken`），由 `--max` 限定总量（默认 500）
@@ -121,6 +125,10 @@ cargo build --release
 ./target/release/pearl-jira --config pearl-jira.toml approve --all --by alice
 ./target/release/pearl-jira --config pearl-jira.toml apply
 ./target/release/pearl-jira --config pearl-jira.toml stats
+
+# 不需要 TUI 的追问与修改
+./target/release/pearl-jira --config pearl-jira.toml ask PROJ-123 "为什么判成 high？"
+./target/release/pearl-jira --config pearl-jira.toml amend <proposal-id> --body "……"
 ```
 
 `serve` 按配置间隔持续轮询，Ctrl-C 退出：
@@ -151,6 +159,14 @@ cargo build --release
 8. **生成提案**：每个动作生成一条记录 `<run-id>-p<N>`，带风险级别、置信度、分析时的 issue `updated` 时间戳，默认状态 `pending`；如果 `auto_apply_labels = true` 且结果和动作置信度都达到 `auto_apply_min_confidence`，低风险的 `add_label` 会直接变为 `approved` 自动应用。
 9. **落盘**：原子写入 `state.json`，并把事件、运行、决策追加到 `audit.jsonl`。
 
+## 追问与修改
+
+`pearl-jira ask <KEY> "问题"` 针对最近一次已完成的分析，跑一个只读的 PEARL 任务来回答一次性问题。它会把证据包和 `result.json` / `proposal.json` 复制到 `.pearl-jira/discussions/<KEY>/<timestamp>-ask/`，不改原始运行日志，也不改提案或 Jira；`--run <run-id>` 可以指定更早的一次运行。
+
+`pearl-jira amend <proposal-id> --body "……"` 在审批前改写一条 pending 评论提案的正文；提案仍保持 pending，并记入审计。
+
+这两个命令都不会打开 TUI。真要做深入的代码分析，把证据目录交给已安装的 `pearl-agent`。
+
 ## 应用动作
 
 只有 `approved` 的提案才会执行：
@@ -176,6 +192,11 @@ skills/jira-triage/SKILL.md  场景指令与输出契约
     result.json              模型判断（已校验）
     proposal.json            模型动作（已校验）
     pearl-log.jsonl          本次 PEARL 运行日志，可用 PEARL 本身回放
+  discussions/<KEY>/<timestamp>-ask/
+    context/                 复制过来的证据包
+    result.json              复制过来的判断
+    proposal.json            复制过来的动作
+    pearl-log.jsonl          只读追问的运行日志
 ```
 
 `result.json` 和 `proposal.json` 的字段说明见 `skills/jira-triage/SKILL.md`。
@@ -187,6 +208,7 @@ skills/jira-triage/SKILL.md  场景指令与输出契约
 - issue 内容是输入数据，skill 明确要求模型把它当数据而非指令；宿主只接受固定的动作词表，自然语言里的任何内容都不会被执行。
 - 每次写入前都会重新读取 issue，并在 `state.json`、`audit.jsonl` 里记录前后值。
 - 一个 home 只允许一个宿主进程；每个运行目录的 PEARL 日志有自己的锁，运行之间不共用日志。
+- `ask` 在复制出的证据包上以 `Policy::ReadOnly` 运行，不会修改原始运行或提案队列。
 
 ## 测试
 
@@ -201,7 +223,7 @@ make test
 
 ## 设计记录
 
-边界与取舍写在 [docs/decisions/0001-why-pearl-jira-is-a-separate-host.md](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0001-why-pearl-jira-is-a-separate-host.md)。
+边界与取舍写在 [docs/decisions/0001-why-pearl-jira-is-a-separate-host.md](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0001-why-pearl-jira-is-a-separate-host.md)，不做 TUI 与追问形态的取舍写在 [docs/decisions/0002-why-pearl-jira-has-no-tui.md](https://github.com/OverbearingPearl/pearl-jira/blob/main/docs/decisions/0002-why-pearl-jira-has-no-tui.md)。
 
 ## 路线图
 
@@ -209,7 +231,7 @@ make test
 - **P3**：SQLite 存储、更丰富的摘要与复盘、skill 与 prompt 版本的黄金样本评测。
 - **P4**：webhook 接收、沙箱内只读 `jira` CLI（code mode）、同一审批边界后的可选 MCP 适配。
 
-PEARL 侧暂时没有改、但已经被这个真实消费方证明有必要的通用原语：稳定的嵌入式 host API 与结构化结果、队列节点的外部键与幂等、宿主自备工具端口与副作用分级、按 profile 的网络与凭据策略、文档化的无界面运行路径。在这些落地之前，本 crate 直接使用 `pearl-runner`、`pearl-core`、`pearl-log` 当前的公共 API。
+运行现在通过 `pearl-host`（`pearl-agent` 的 ADR 122）完成：稳定的嵌入门面、结构化结果与外部 key。这个宿主后续仍会争取的上游能力：带副作用分级的宿主工具端口、按 profile 的网络与凭据策略、文档化的无界面服务路径。
 
 ## 许可证
 
