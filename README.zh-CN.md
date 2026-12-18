@@ -25,11 +25,11 @@
 
 ## 角色、依赖与通信
 
-**角色。** `pearl-agent` 是通用的交互式产品：人在终端队列里写任务、启动、看报告，并能在运行过程中修改和纠偏。`pearl-jira` 是场景宿主：触发、Jira 访问、过滤、审批、副作用和统计都归它管，PEARL 只负责其中“判断”这一步。这里没有 TUI 队列，也没有自由对话；人只需要定策略、成批审批提案。
+**角色：** `pearl-agent` 是通用的交互式产品：人在终端队列里写任务、启动、看报告，并能在运行过程中修改和纠偏。`pearl-jira` 是场景宿主：触发、Jira 访问、过滤、审批、副作用和统计都归它管，PEARL 只负责其中“判断”这一步。这里没有 TUI 队列，也没有自由对话；人只需要定策略、成批审批提案。
 
-**依赖。** `pearl-jira` 依赖已发布的 PEARL crates（`pearl-runner`、`pearl-core`、`pearl-log`、`pearl-provider`、`pearl-protocols`）。它不启动 `pearl` 二进制，不和 `pearl-agent` 共享队列或日志，也不会把 Jira 相关代码写进 `pearl-agent`。
+**依赖：** `pearl-jira` 依赖已发布的 PEARL crates（`pearl-runner`、`pearl-core`、`pearl-log`、`pearl-provider`、`pearl-protocols`）。它不启动 `pearl` 二进制，不和 `pearl-agent` 共享队列或日志，也不会把 Jira 相关代码写进 `pearl-agent`。
 
-**通信。** 宿主和 PEARL 之间全部是进程内库调用：宿主构造 `Queue`、本次运行专用的 `Store` 和 provider `Client`，然后调用 `Runner::run`。两者真正的交接面是磁盘上的运行目录：宿主写入 `context/` 和一个任务，PEARL 写 `pearl-log.jsonl`，模型用普通的 `write` 工具写出 `result.json` / `proposal.json`，宿主再读取并校验这些文件。中间没有 socket、RPC 或守护进程，模型运行时网络只允许 `Network::Loopback`。Jira 只有宿主通过 HTTPS 访问；模型端点由 PEARL 内部的 `pearl-provider` 访问。用户则通过宿主 CLI 和 `.pearl-jira/` 下的状态文件与它打交道。
+**通信：** 宿主和 PEARL 之间全部是进程内库调用：宿主构造 `Queue`、本次运行专用的 `Store` 和 provider `Client`，然后调用 `Runner::run`。两者真正的交接面是磁盘上的运行目录：宿主写入 `context/` 和一个任务，PEARL 写 `pearl-log.jsonl`，模型用普通的 `write` 工具写出 `result.json` / `proposal.json`，宿主再读取并校验这些文件。中间没有 socket、RPC 或守护进程，模型运行时网络只允许 `Network::Loopback`。Jira 只有宿主通过 HTTPS 访问；模型端点由 PEARL 内部的 `pearl-provider` 访问。用户则通过宿主 CLI 和 `.pearl-jira/` 下的状态文件与它打交道。
 
 ```mermaid
 %%{init: {"flowchart": {"curve": "linear", "htmlLabels": false, "nodeSpacing": 40, "rankSpacing": 60, "padding": 12}}}%%
@@ -79,7 +79,7 @@ flowchart TB
     class jira,model,user external;
 ```
 
-**使用体感。** `pearl-agent` 是同步的：你边跑边看、边指挥，文件改动还能撤回。`pearl-jira` 是异步的：配置一次，让它定时轮询；你成批看提案、审批、应用，再看统计和摘要。模型只负责提案；Jira 写入必须在审批之后执行，因为它不像文件那样能撤销。
+**使用体感：** `pearl-agent` 是同步的：你边跑边看、边指挥，文件改动还能撤回。`pearl-jira` 是异步的：配置一次，让它定时轮询；你成批看提案、审批、应用，再看统计和摘要。模型只负责提案；Jira 写入必须在审批之后执行，因为它不像文件那样能撤销。
 
 本仓库包含方案中的 P0 + P1 阶段，外加 `0.1.0` 发布所需的可靠性底座：
 
