@@ -10,6 +10,85 @@ is embedded as the engine for the one judgment step: one run is one PEARL log
 and one task in a run directory, with the runtime sandbox, tools, fold and cost
 accounting unchanged.
 
+## Role, dependency, communication
+
+**Role.** `pearl-agent` is the general-purpose, interactive product: a person
+writes work into a terminal queue, starts it, watches the report, and edits or
+steers it while it runs. `pearl-jira` is a scenario host: it owns triggers,
+Jira, filters, approvals, side effects and statistics, and embeds PEARL only
+for the judgment step. There is no TUI queue or free-form conversation; the
+person sets policy and approves proposals in batches.
+
+**Dependency.** `pearl-jira` depends on published PEARL crates (`pearl-runner`,
+`pearl-core`, `pearl-log`, `pearl-provider`, `pearl-protocols`). It does not
+launch the `pearl` binary, share a queue or log with `pearl-agent`, or add Jira
+code to `pearl-agent`.
+
+**Communication.** Everything between the host and PEARL is an in-process
+library call: the host builds a `Queue`, a per-run `Store` and a provider
+`Client`, then calls `Runner::run`. The handoff is the run directory on disk:
+the host writes `context/` and one task, PEARL writes `pearl-log.jsonl`, and
+the model writes `result.json` / `proposal.json` with its ordinary `write`
+tool; the host reads and validates those files. There is no socket, RPC or
+daemon between the two, and the model runs with `Network::Loopback`. Jira is
+reached only by the host over HTTPS; the model endpoint is reached through
+`pearl-provider` from inside PEARL. The user reaches the host through its CLI
+and `.pearl-jira/` state files.
+
+```mermaid
+%%{init: {"flowchart": {"curve": "linear", "htmlLabels": false, "nodeSpacing": 40, "rankSpacing": 60, "padding": 12}}}%%
+flowchart TB
+    classDef crate fill:transparent,stroke-width:1.2px;
+    classDef external fill:transparent,stroke-width:1.2px,stroke-dasharray:5 4;
+
+    subgraph host_layer["pearl-jira host process"]
+        direction LR
+        cli("cli: poll · list · approve · apply")
+        pipeline("trigger · filter · evidence")
+        gate("proposal store · approval · applier")
+        state("state.json · audit.jsonl")
+    end
+
+    subgraph pearl_layer["PEARL embedded as a library"]
+        direction LR
+        runner("pearl-runner")
+        core("pearl-core")
+        log("pearl-log")
+        tools("pearl-tools + sandbox")
+    end
+
+    user("user")
+    jira("Jira REST API")
+    model("model endpoint")
+
+    user --> cli
+    cli --> pipeline
+    cli --> gate
+    pipeline --> jira
+    pipeline --> state
+    gate --> state
+    gate --> jira
+    pipeline -->|"context/ + one task"| runner
+    runner --> core
+    runner --> log
+    runner --> tools
+    runner -->|"pearl-provider · HTTPS"| model
+    tools -. "result.json / proposal.json" .-> gate
+
+    style host_layer fill:transparent,stroke-width:1.2px
+    style pearl_layer fill:transparent,stroke-width:1.2px
+
+    class cli,pipeline,gate,state crate;
+    class core,log,runner,tools external;
+    class jira,model,user external;
+```
+
+**What the user feels.** `pearl-agent` is synchronous: you shape and steer
+work while it runs, and file changes can be taken back. `pearl-jira` is
+asynchronous: you configure it once, let it poll, review pending proposals,
+apply them, and read statistics or a digest. The model only proposes; Jira
+writes happen after approval because they cannot be undone like files.
+
 This repository carries the P0 + P1 slice from the plan, plus the reliability
 floor needed for a 0.1.0 release:
 
