@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160" role="img" aria-labelledby="title desc">
+  <title id="title">pearl-jira</title>
+  <desc id="desc">Jira triage with PEARL as the engine: trigger, fetch, filter, analyze, propose, approve, apply, report.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F7F9FE"/>
+      <stop offset="1" stop-color="#E9EFFF"/>
+    </linearGradient>
+    <radialGradient id="pearl" cx="34%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.52" stop-color="#DCE7FF"/>
+      <stop offset="1" stop-color="#9DB7FF"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="160" rx="18" fill="url(#bg)"/>
+  <rect x="1" y="1" width="638" height="158" rx="17" fill="none" stroke="#0B0B0C" stroke-opacity="0.08"/>
+  <g transform="translate(66 80)">
+    <circle r="44" fill="none" stroke="#0B0B0C" stroke-opacity="0.12" stroke-dasharray="3 5"/>
+    <circle cx="31" cy="-31" r="5" fill="#FF8A2A"/>
+    <circle cx="-40" cy="20" r="4" fill="#3A78FF"/>
+    <circle cx="24" cy="37" r="4" fill="#3A78FF"/>
+    <circle r="27" fill="url(#pearl)" stroke="#0B0B0C" stroke-opacity="0.14"/>
+    <path d="M-14 -7 H14 M-14 2 H14 M-14 11 H6" stroke="#3A78FF" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  </g>
+  <text x="140" y="79" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="46" font-weight="700" letter-spacing="1.5" fill="#0B0B0C">pearl-jira</text>
+  <text x="142" y="108" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="16" fill="#3E4658">Jira triage with PEARL as the engine</text>
+  <text x="142" y="130" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" letter-spacing="1.2" fill="#3A78FF">TRIGGER · FETCH · FILTER · ANALYZE · PROPOSE · APPROVE · APPLY</text>
+</svg>

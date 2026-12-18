@@ -1,3 +1,19 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-header-dark.svg">
+    <img src="docs/assets/readme-header-light.svg" alt="pearl-jira — Jira triage with PEARL as the engine" width="640">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://crates.io/crates/pearl-jira"><img alt="crates.io" src="https://img.shields.io/crates/v/pearl-jira?style=for-the-badge&logo=rust&labelColor=0B0B0C&color=0E9FD8"></a>
+  <a href="https://github.com/OverbearingPearl/pearl-jira/releases"><img alt="release" src="https://img.shields.io/github/v/release/OverbearingPearl/pearl-jira?style=for-the-badge&label=release&labelColor=0B0B0C&color=FF8A2A"></a>
+  <a href="https://github.com/OverbearingPearl/pearl-agent"><img alt="PEARL family" src="https://img.shields.io/badge/family-PEARL-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
+  <a href="docs/decisions/0001-why-pearl-jira-is-a-separate-host.md"><img alt="design record" src="https://img.shields.io/badge/design-record-FF8A2A?style=for-the-badge&labelColor=0B0B0C"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
+  <a href="Cargo.toml"><img alt="Rust 1.89+" src="https://img.shields.io/badge/rust-1.89%2B-D43DD0?style=for-the-badge&logo=rust&logoColor=white&labelColor=0B0B0C"></a>
+</p>
+
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 # pearl-jira
