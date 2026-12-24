@@ -398,9 +398,10 @@ fn offline() -> pearl_jira::jira::JiraError {
 struct OfflineProvider;
 
 impl Provider for OfflineProvider {
-    async fn complete(
+    async fn stream(
         &self,
         _request: pearl_provider::CompletionRequest,
+        _on_delta: &mut (dyn FnMut(pearl_provider::Delta) + Send),
     ) -> std::result::Result<pearl_provider::Completion, pearl_provider::ProviderError> {
         Err(pearl_provider::ProviderError::Transport(String::from(
             "offline command",

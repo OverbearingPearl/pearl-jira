@@ -221,7 +221,11 @@ fn write_call(id: &str, path: &str, content: &str) -> ToolCall {
 }
 
 impl Provider for MockProvider {
-    async fn complete(&self, request: CompletionRequest) -> Result<Completion, ProviderError> {
+    async fn stream(
+        &self,
+        request: CompletionRequest,
+        _on_delta: &mut (dyn FnMut(pearl_provider::Delta) + Send),
+    ) -> Result<Completion, ProviderError> {
         let already_used_tools = request.messages.iter().any(|m| m.role == Role::Tool);
         if already_used_tools {
             return Ok(Completion::text("done", "mock"));
@@ -243,7 +247,11 @@ impl Provider for MockProvider {
 struct AnswerProvider;
 
 impl Provider for AnswerProvider {
-    async fn complete(&self, _request: CompletionRequest) -> Result<Completion, ProviderError> {
+    async fn stream(
+        &self,
+        _request: CompletionRequest,
+        _on_delta: &mut (dyn FnMut(pearl_provider::Delta) + Send),
+    ) -> Result<Completion, ProviderError> {
         Ok(Completion::text(
             "Severity is high because the login flow is blocked for every user.",
             "mock",
