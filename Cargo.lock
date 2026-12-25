@@ -1262,7 +1262,7 @@ checksum = "c1be3c841ad8d1cf7fb1440e080f8624af3ce194e28f11a70ed0213bbc9c232e"
 
 [[package]]
 name = "pearl-jira"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1299,9 +1299,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-openai-chat-completions"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f874032d7bf989162bdf350aa03fa9131367e666c1b66757049cbd994f0dafe4"
+checksum = "29162c6201ae3c6ce0622eb5e0b105f35d7458f006cc95e350697d6368e43bfb"
 dependencies = [
  "futures-util",
  "pearl-provider",
@@ -1324,9 +1324,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-protocols"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5cdd4d984b4e4df6612d2ea0ac7b238ca25ec8eb67f0a4fad396f65326acc014"
+checksum = "400ffa68e5af47a0629a36f977091d9e6033803036aea8630126754b0d6da982"
 dependencies = [
  "pearl-anthropic-messages",
  "pearl-gemini-generate-content",
@@ -1337,9 +1337,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-provider"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c416c3139ba1167126a6d6dd1f892cea366c2e2e64d71a91e8bb732b01652cc2"
+checksum = "81d36ccb95d200f59e52f11206a9248dedb3c885899f1108d3a0b7cfb2fc72e5"
 dependencies = [
  "serde",
  "serde_json",

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
@@ -12,8 +12,8 @@ authors = ["OverbearingPearl"]
 
 [workspace.dependencies]
 pearl-host = "0.14.0"
-pearl-provider = "0.7.1"
-pearl-protocols = "0.7.1"
+pearl-provider = "0.7.2"
+pearl-protocols = "0.7.2"
 anyhow = "1"
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
