@@ -23,6 +23,8 @@
 `pearl-jira` 是一个场景宿主，把 PEARL 用在 Jira 工单分诊上：
 **触发 → 拉取 → 过滤 → 分析 → 提案 → 审批 → 应用 → 汇报**。
 
+这一分工遵循 PEARL 的立场（ADR 121）：宿主是一个普通程序，拥有 Jira、凭据、过滤、审批、副作用和统计；PEARL 只作为“判断”这一步的引擎被嵌入，一次运行就是运行目录里的一份 PEARL 日志和一个任务，运行时沙箱、工具、fold 与成本核算都保持不变。
+
 ## 角色、依赖与通信
 
 **角色：** `pearl-agent` 是通用的交互式产品：人在终端队列里写任务、启动、看报告，并能在运行过程中修改和纠偏。`pearl-jira` 是场景宿主：触发、Jira 访问、过滤、审批、副作用和统计都归它管，PEARL 只负责其中“判断”这一步。这里没有 TUI 队列，也没有自由对话；人只需要定策略、成批审批提案。
@@ -99,7 +101,7 @@ flowchart TB
 - 文件式状态 + 追加式审计日志
 - 基础统计与 Markdown 摘要
 
-暂未实现：webhook、Web 审批界面、沙箱内只读 `jira` CLI（code mode）、死信队列、多站点、SQLite 存储。见下文路线图。
+暂未实现：webhook、Web 审批界面、沙箱内只读 `jira` CLI（code mode）、死信队列、多站点、SQLite 存储。见[路线图](#路线图)。
 
 ## 快速开始
 
@@ -163,9 +165,7 @@ cargo build --release
 
 `pearl-jira ask <KEY> "问题"` 针对最近一次已完成的分析，跑一个只读的 PEARL 任务来回答一次性问题。它会把 issue 证据（`context/issue.md`、`context/comments.md`、`context/issue.json`）和 `result.json` / `proposal.json` 复制到 `.pearl-jira/discussions/<KEY>/<timestamp>-ask/`，不改原始运行日志，也不改提案或 Jira；`--run <run-id>` 可以指定更早的一次运行。
 
-`pearl-jira amend <proposal-id> --body "……"` 在审批前改写一条 pending 评论提案的正文；提案仍保持 pending，并记入审计。
-
-这两个命令都不会打开 TUI。真要做深入的代码分析，把证据目录交给已安装的 `pearl-agent`。
+`pearl-jira amend <proposal-id> --body "……"` 在审批前改写一条 pending 评论提案的正文；提案仍保持 pending，并记入审计。这两个命令都不会打开 TUI。真要做深入的代码分析，把证据目录交给已安装的 `pearl-agent`。
 
 ## 应用动作
 
