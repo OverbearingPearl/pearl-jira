@@ -1262,7 +1262,7 @@ checksum = "c1be3c841ad8d1cf7fb1440e080f8624af3ce194e28f11a70ed0213bbc9c232e"
 
 [[package]]
 name = "pearl-jira"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
