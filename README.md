@@ -112,7 +112,7 @@ apply them, and read statistics or a digest. The model only proposes; Jira
 writes happen after approval because they cannot be undone like files.
 
 This repository carries the P0 + P1 slice from the plan, the `pearl-host`
-run boundary, and the reliability floor needed for a 0.2.0 release:
+run boundary, and the reliability floor needed for the 0.2 release line:
 
 - polling + idempotent event identity
 - deterministic filters
@@ -181,7 +181,8 @@ cargo build --release
 ```
 
 Commands that do not contact Jira (`list`, `show`, `approve` without
-`--apply`, `reject`, `stats`, `digest`) do not need Jira credentials.
+`--apply`, `reject`, `amend`, `stats`, `digest`; `ask` only calls the model) do
+not need Jira credentials.
 
 ## What one poll does
 
@@ -217,8 +218,9 @@ Commands that do not contact Jira (`list`, `show`, `approve` without
 ## Asking and editing
 
 `pearl-jira ask <KEY> "question"` answers a one-shot question from the latest
-finished analysis in a read-only PEARL run. It copies the evidence bundle and
-the result/proposal files into
+finished analysis in a read-only PEARL run. It copies the issue evidence
+(`context/issue.md`, `context/comments.md`, `context/issue.json`) and the
+result/proposal files into
 `.pearl-jira/discussions/<KEY>/<timestamp>-ask/`, leaves the original run log
 untouched, and changes neither proposals nor Jira. `--run <run-id>` chooses an
 older run.
@@ -252,9 +254,10 @@ Only `approved` proposals are applied:
 ## Files
 
 ```text
-pearl-jira.toml              config (copied from config/pearl-jira.example.toml)
+pearl-jira.toml              config (copied from crates/pearl-jira/config/pearl-jira.example.toml)
 skills/jira-triage/SKILL.md  scenario instructions + output contract
 .pearl-jira/
+  state.lock                 one host per home; a second process refuses to start
   state.json                 events, issues, runs, proposals, actions
   audit.jsonl                append-only record of events, runs, approvals, applies
   runs/<KEY>/<run-id>/
@@ -263,7 +266,7 @@ skills/jira-triage/SKILL.md  scenario instructions + output contract
     proposal.json            model actions (validated)
     pearl-log.jsonl          the PEARL run, replayable with PEARL itself
   discussions/<KEY>/<timestamp>-ask/
-    context/                 copied evidence bundle
+    context/                 copied issue evidence
     result.json              copied judgment
     proposal.json            copied actions
     pearl-log.jsonl          the read-only question run
@@ -285,8 +288,8 @@ skills/jira-triage/SKILL.md  scenario instructions + output contract
   in `state.json` and `audit.jsonl`.
 - One host process owns a home directory. The PEARL log in each run directory
   has its own claim; runs never share a log.
-- `ask` runs with `Policy::ReadOnly` on a copied bundle and never mutates the
-  original run or the proposal queue.
+- `ask` runs with `Policy::ReadOnly` on the copied issue evidence and never
+  mutates the original run or the proposal queue.
 
 ## Testing
 
@@ -295,16 +298,16 @@ make lint
 make test
 ```
 
-`tests/pipeline.rs` runs the real PEARL runner with a mock provider against an
-in-memory Jira. It covers: poll-once + dedupe, filtering before the model,
-invalid result/proposal handling, approval and batch apply, stale refusal after
-a human edit, idempotent comment skip, auto-applied labels, failed writes
-recorded and retryable, self-update suppression, event-key stability, ADF and
-issue parsing.
+`crates/pearl-jira/tests/pipeline.rs` runs the real PEARL runner with a mock
+provider against an in-memory Jira. It covers: poll-once + dedupe, filtering
+before the model, invalid result/proposal handling, approval and batch apply,
+stale refusal after a human edit, idempotent comment skip, auto-applied labels,
+failed writes recorded and retryable, self-update suppression, event-key
+stability, ADF and issue parsing, `amend`, and read-only `ask`.
 
-`tests/reliability.rs` drives the real HTTP client against a local stub: 429
-with `Retry-After`, a 503 retry, legacy `startAt` pagination, `nextPageToken`
-pagination with a cap, and the single-host state lock.
+`crates/pearl-jira/tests/reliability.rs` drives the real HTTP client against a
+local stub: 429 with `Retry-After`, a 503 retry, legacy `startAt` pagination,
+`nextPageToken` pagination with a cap, and the single-host state lock.
 
 ## Design record
 

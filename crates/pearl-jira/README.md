@@ -6,8 +6,8 @@ to triage Jira issues: trigger → fetch → filter → analyze → propose → 
 
 PEARL is embedded as the engine for the judgment step; the host owns Jira,
 filters, approvals, side effects and reporting. It does not use PEARL's TUI
-queue or launch the `pearl` binary: the host calls `pearl-runner` in process
-and hands a run its evidence files on disk.
+queue or launch the `pearl` binary: the host calls `pearl-host::run_once` in
+process and hands a run its evidence files on disk.
 
 The full architecture, role split, commands, configuration and design record
 live in the repository README:
@@ -21,8 +21,9 @@ cargo install pearl-jira
 
 ## Start
 
-Copy `config/pearl-jira.example.toml` to `pearl-jira.toml` and `skills/` from
-the repository beside it, then set the Jira and model credentials:
+From the repository, copy `crates/pearl-jira/config/pearl-jira.example.toml`
+to `pearl-jira.toml` and `crates/pearl-jira/skills/` beside it, then set the
+Jira and model credentials:
 
 ```sh
 # Jira: JIRA_EMAIL + JIRA_API_TOKEN, or JIRA_TOKEN for a bearer/PAT token
@@ -35,6 +36,12 @@ pearl-jira --config pearl-jira.toml apply
 
 The model only proposes; Jira writes happen after approval. Commands that do
 not contact Jira (`list`, `show`, `approve` without `--apply`, `reject`,
-`stats`, `digest`) need no Jira credentials.
+`amend`, `stats`, `digest`; `ask` only calls the model) need no Jira
+credentials.
 
 Part of the [PEARL](https://github.com/OverbearingPearl/pearl-agent) family.
+
+## In the family
+
+- **Built on:** `pearl-host`, `pearl-protocols`, `pearl-provider`.
+- **Used by:** nobody.

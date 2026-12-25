@@ -83,7 +83,7 @@ flowchart TB
 
 **使用体感：** `pearl-agent` 是同步的：你边跑边看、边指挥，文件改动还能撤回。`pearl-jira` 是异步的：配置一次，让它定时轮询；你成批看提案、审批、应用，再看统计和摘要。模型只负责提案；Jira 写入必须在审批之后执行，因为它不像文件那样能撤销。
 
-本仓库包含方案中的 P0 + P1 阶段、`pearl-host` 运行边界，以及 `0.2.0` 发布所需的可靠性底座：
+本仓库包含方案中的 P0 + P1 阶段、`pearl-host` 运行边界，以及 0.2 系列发布所需的可靠性底座：
 
 - 轮询 + 幂等事件标识
 - 确定性过滤
@@ -145,7 +145,7 @@ cargo build --release
 ./target/release/pearl-jira --config pearl-jira.toml analyze PROJ-123 --force
 ```
 
-不访问 Jira 的命令（`list`、`show`、不带 `--apply` 的 `approve`、`reject`、`stats`、`digest`）不需要 Jira 凭据。
+不访问 Jira 的命令（`list`、`show`、不带 `--apply` 的 `approve`、`reject`、`amend`、`stats`、`digest`；`ask` 只调用模型）不需要 Jira 凭据。
 
 ## 一次 poll 做了什么
 
@@ -161,7 +161,7 @@ cargo build --release
 
 ## 追问与修改
 
-`pearl-jira ask <KEY> "问题"` 针对最近一次已完成的分析，跑一个只读的 PEARL 任务来回答一次性问题。它会把证据包和 `result.json` / `proposal.json` 复制到 `.pearl-jira/discussions/<KEY>/<timestamp>-ask/`，不改原始运行日志，也不改提案或 Jira；`--run <run-id>` 可以指定更早的一次运行。
+`pearl-jira ask <KEY> "问题"` 针对最近一次已完成的分析，跑一个只读的 PEARL 任务来回答一次性问题。它会把 issue 证据（`context/issue.md`、`context/comments.md`、`context/issue.json`）和 `result.json` / `proposal.json` 复制到 `.pearl-jira/discussions/<KEY>/<timestamp>-ask/`，不改原始运行日志，也不改提案或 Jira；`--run <run-id>` 可以指定更早的一次运行。
 
 `pearl-jira amend <proposal-id> --body "……"` 在审批前改写一条 pending 评论提案的正文；提案仍保持 pending，并记入审计。
 
@@ -181,7 +181,7 @@ cargo build --release
 ## 文件
 
 ```text
-pearl-jira.toml              配置（从 config/pearl-jira.example.toml 复制）
+pearl-jira.toml              配置（从 crates/pearl-jira/config/pearl-jira.example.toml 复制）
 skills/jira-triage/SKILL.md  场景指令与输出契约
 .pearl-jira/
   state.lock                 每个 home 只允许一个宿主，第二个进程会拒绝启动
@@ -193,7 +193,7 @@ skills/jira-triage/SKILL.md  场景指令与输出契约
     proposal.json            模型动作（已校验）
     pearl-log.jsonl          本次 PEARL 运行日志，可用 PEARL 本身回放
   discussions/<KEY>/<timestamp>-ask/
-    context/                 复制过来的证据包
+    context/                 复制过来的 issue 证据
     result.json              复制过来的判断
     proposal.json            复制过来的动作
     pearl-log.jsonl          只读追问的运行日志
@@ -208,7 +208,7 @@ skills/jira-triage/SKILL.md  场景指令与输出契约
 - issue 内容是输入数据，skill 明确要求模型把它当数据而非指令；宿主只接受固定的动作词表，自然语言里的任何内容都不会被执行。
 - 每次写入前都会重新读取 issue，并在 `state.json`、`audit.jsonl` 里记录前后值。
 - 一个 home 只允许一个宿主进程；每个运行目录的 PEARL 日志有自己的锁，运行之间不共用日志。
-- `ask` 在复制出的证据包上以 `Policy::ReadOnly` 运行，不会修改原始运行或提案队列。
+- `ask` 在复制出的 issue 证据上以 `Policy::ReadOnly` 运行，不会修改原始运行或提案队列。
 
 ## 测试
 
@@ -217,9 +217,9 @@ make lint
 make test
 ```
 
-`tests/pipeline.rs` 用真实 PEARL runner、mock provider 和内存版 Jira 跑完整链路，覆盖：单次轮询与去重、模型之前的过滤、无效结果/提案处理、审批与批量应用、人工修改后提案过期、评论去重、低风险标签自动应用、写入失败记录并可重试、自己写入后的抑制、事件键稳定性、ADF 与 issue 解析。
+`crates/pearl-jira/tests/pipeline.rs` 用真实 PEARL runner、mock provider 和内存版 Jira 跑完整链路，覆盖：单次轮询与去重、模型之前的过滤、无效结果/提案处理、审批与批量应用、人工修改后提案过期、评论去重、低风险标签自动应用、写入失败记录并可重试、自己写入后的抑制、事件键稳定性、ADF 与 issue 解析、`amend` 以及只读 `ask`。
 
-`tests/reliability.rs` 用本地 HTTP stub 驱动真实 Jira 客户端：429 加 `Retry-After`、503 重试、旧版 `startAt` 分页、`nextPageToken` 分页与上限、单宿主状态锁。
+`crates/pearl-jira/tests/reliability.rs` 用本地 HTTP stub 驱动真实 Jira 客户端：429 加 `Retry-After`、503 重试、旧版 `startAt` 分页、`nextPageToken` 分页与上限、单宿主状态锁。
 
 ## 设计记录
 

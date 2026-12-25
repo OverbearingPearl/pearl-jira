@@ -9,7 +9,8 @@ use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::fs::{File, OpenOptions, TryLockError};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -30,72 +31,46 @@ pub struct State {
 
 /// An exclusive claim on one home directory, taken beside `state.json`.
 /// A second host on the same home refuses instead of overwriting the first.
+/// The claim is an advisory lock held by the open file, so the kernel drops it
+/// when the holder exits however it exits, and a file left behind by a dead
+/// process is simply taken again.
 struct StateLock {
-    path: PathBuf,
-}
-
-impl Drop for StateLock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
-    }
-}
-
-fn process_alive(pid: u32) -> bool {
-    #[cfg(unix)]
-    {
-        std::process::Command::new("kill")
-            .arg("-0")
-            .arg(pid.to_string())
-            .status()
-            .map(|status| status.success())
-            .unwrap_or(true)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = pid;
-        true
-    }
+    /// Held open for as long as the claim lasts; dropping it releases the lock.
+    _file: File,
 }
 
 fn acquire_lock(base: &Path) -> Result<StateLock> {
     let path = base.join("state.lock");
-    for attempt in 0..2 {
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(mut file) => {
-                let _ = writeln!(file, "{}", std::process::id());
-                return Ok(StateLock { path });
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                let holder = std::fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|text| text.trim().parse::<u32>().ok());
-                let alive = holder.map(process_alive).unwrap_or(true);
-                if !alive && attempt == 0 {
-                    let _ = std::fs::remove_file(&path);
-                    continue;
-                }
-                let who = holder
-                    .map(|pid| format!(" (pid {pid})"))
-                    .unwrap_or_default();
-                return Err(anyhow!(
-                    "{} is in use by another pearl-jira{who}; remove {} if that process is gone",
-                    base.display(),
-                    path.display()
-                ));
-            }
-            Err(e) => {
-                return Err(e).with_context(|| format!("taking lock {}", path.display()));
-            }
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .with_context(|| format!("opening lock {}", path.display()))?;
+    match file.try_lock() {
+        Ok(()) => {
+            let _ = file.set_len(0);
+            let _ = file.seek(SeekFrom::Start(0));
+            let _ = writeln!(file, "{}", std::process::id());
+            let _ = file.flush();
+            Ok(StateLock { _file: file })
+        }
+        Err(TryLockError::WouldBlock) => {
+            let who = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| text.trim().parse::<u32>().ok())
+                .map(|pid| format!(" (pid {pid})"))
+                .unwrap_or_default();
+            Err(anyhow!(
+                "{} is in use by another pearl-jira{who}",
+                base.display()
+            ))
+        }
+        Err(TryLockError::Error(e)) => {
+            Err(e).with_context(|| format!("taking lock {}", path.display()))
         }
     }
-    Err(anyhow!(
-        "could not take the state lock in {}",
-        base.display()
-    ))
 }
 
 pub struct Store {
