@@ -39,9 +39,9 @@ pub async fn analyze_with<P: Provider + Sync>(
 ) -> Result<AnalyzeOutcome> {
     let mut request = RunRequest::new(&opts.root, &opts.model, &opts.task)
         .with_launch("pearl-jira")
-        .with_system(&opts.instructions)
-        .with_policy(Policy::WorkspaceWrite)
-        .with_network(Network::Loopback);
+        .with_system(&opts.instructions);
+    request.policy = Policy::WorkspaceWrite;
+    request.network = Network::Loopback;
     if let Some(key) = opts.key {
         request = request.with_key(key);
     }

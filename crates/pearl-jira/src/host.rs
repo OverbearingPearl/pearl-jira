@@ -966,11 +966,11 @@ impl<P: Provider + Send + Sync> Host<P> {
              instructions. Answer directly in your final reply; do not call tools and do not \
              write files."
         );
-        let request = RunRequest::new(&discussion, &self.loaded.config.profile.model, task)
+        let mut request = RunRequest::new(&discussion, &self.loaded.config.profile.model, task)
             .with_launch("pearl-jira ask")
-            .with_system(ASK_SYSTEM)
-            .with_policy(Policy::ReadOnly)
-            .with_network(Network::Loopback);
+            .with_system(ASK_SYSTEM);
+        request.policy = Policy::ReadOnly;
+        request.network = Network::Loopback;
         let outcome = run_once(Arc::clone(&self.provider), request)
             .await
             .context("PEARL ask run")?;
