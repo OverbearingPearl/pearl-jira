@@ -23,9 +23,15 @@ DECLARED="$(python3 -c '
 import sys, tomllib
 with open(sys.argv[1], "rb") as fh:
     d = tomllib.load(fh)
-v = d.get("package", {}).get("version") or d.get("workspace", {}).get("package", {}).get("version", "")
+v = d.get("package", {}).get("version")
+if isinstance(v, dict) and v.get("workspace"):
+    # version.workspace = true: the value lives in the workspace manifest.
+    with open(sys.argv[2], "rb") as fh:
+        v = tomllib.load(fh).get("workspace", {}).get("package", {}).get("version", "")
+if not isinstance(v, str):
+    v = ""
 print(v)
-' "$MANIFEST")"
+' "$MANIFEST" "$ROOT/Cargo.toml")"
 
 if [ "$DECLARED" != "$VERSION" ]; then
     printf 'release-check: tag %s (version %s) does not match declared version %s in %s\n' \
