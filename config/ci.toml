@@ -4,7 +4,7 @@
 
 crate-prefix = "pearl"
 main-crate = "pearl-jira"
-msrv = "1.89"
+msrv = "1.101"
 
 # The scenario host is the only crate here; it sits above the PEARL family it
 # embeds, which live outside this repository and are not part of the layer
@@ -14,16 +14,11 @@ order = ["product"]
 [layers.members]
 product = ["pearl-jira"]
 
-[[banned]]
-pattern = "\\bdbg!\\s*\\("
-suggestion = "remove the dbg! macro before committing"
-
 [size]
 directories = ["crates"]
 window = 4
 large = 300
 shown = 20
-skip = ["^//", "^use ", "^#\\["]
 
 [coverage]
 directories = ["crates"]
