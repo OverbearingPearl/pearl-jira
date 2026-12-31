@@ -9,6 +9,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aho-corasick"
+version = "1.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1125,9 +1134,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-anthropic-messages"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c559c3b3a2f11a47233984595954537e83fa9a62189bab969abdcd254822ccf"
+checksum = "6ade6cb58e157af0f8d86e0b137bc37cad6524e8cf4fef13282cab5522bfa2dc"
 dependencies = [
  "futures-util",
  "pearl-provider",
@@ -1137,15 +1146,15 @@ dependencies = [
 
 [[package]]
 name = "pearl-context"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0efb5acbcc00b7045be521e9b8c725788d83f247d92d7c4c41348242df4cd724"
+checksum = "ef3ae69fedd900ad82a27ea52adeac25d79748d6c87b56a6e657cee972a526a3"
 
 [[package]]
 name = "pearl-core"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a1cd09919b06585f73a2d5525ce126eba1757445e0b7d54470cfdc19cc18402"
+checksum = "4aa9a7536ccff6b5bcd3a76dda9e6ddaf9c40c68535f6ce1986de9f7ec8637fa"
 dependencies = [
  "pearl-cost",
  "pearl-image",
@@ -1158,18 +1167,18 @@ dependencies = [
 
 [[package]]
 name = "pearl-cost"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99199977d2be6e36ab8ff841bdf515022543ca0199147f02933cea195199ade5"
+checksum = "e414cd7a5ccff05b0a3f18192717b7888b1eda38c96fac9d59aa2eb6c21da422"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "pearl-gauge"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ad6fe20109a9f5814ef20217662bd79571f81ac2f7c6a8d7d498d8bef301e62"
+checksum = "01ece62d0de94d1763a088cb2b4fa6370191496eaa8ee68d6d8642cee8298130"
 dependencies = [
  "pearl-cost",
  "pearl-runtime",
@@ -1177,9 +1186,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-gemini-generate-content"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e38c87472156461a6a39471c51246682e6272b99e333775ed28a0183e47fee0a"
+checksum = "8998f8b8fab3db46d191d6ce989331373f377edfa6a039d8f2b44ae09b2edaa5"
 dependencies = [
  "futures-util",
  "pearl-provider",
@@ -1189,9 +1198,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-git"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9208374f109e664444b0f1bd86765b86929c58233ce099e379d8049322118b3a"
+checksum = "299b50bae271de6c009373eb3770399c916e5da73c7f96325dada685b8606f38"
 dependencies = [
  "pearl-core",
  "pearl-sandbox",
@@ -1200,9 +1209,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-host"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3bd5b642e594207886d7b12c0ae5142a8db93df0ee83193e7b40b90bce1d6942"
+checksum = "c4f772a6c003fbb1a2de4f3e2e105a8b91f2740deaafbd6f39f68311dd9387ac"
 dependencies = [
  "pearl-core",
  "pearl-cost",
@@ -1218,9 +1227,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-image"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "661d52b0e574d78edd5d9ee58424676bb93ec354784036bf9a4a8f4bc5d69d8c"
+checksum = "60cb83600b9f628ff3c93400a6bf45e80e238a8f9c9983b1011646445839e58c"
 dependencies = [
  "image",
  "serde",
@@ -1228,13 +1237,13 @@ dependencies = [
 
 [[package]]
 name = "pearl-instructions"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f56d856f84e39b9f39f47499923d3941515e04dea6b3b800ae64779f4e0bb71"
+checksum = "30913a044575654031197876893603e8ac7e32e9b1ccbd9bde1531527beaf1e7"
 
 [[package]]
 name = "pearl-jira"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1256,9 +1265,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-log"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca9fc8597660bbbc38d48fe48fcee8b063a722b8ccd35a0a26311e0e48bb5b15"
+checksum = "b08b43c05fe540b1a040f9c2ba85642bbbc7532e3c151bb82c2b8e8d34ef93fd"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -1273,9 +1282,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-openai-chat-completions"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47fbdaabe768ce3ea1fe6d2bd76f11fae9cf703771127777bc60391536493dd1"
+checksum = "86f99b2cda786dda6af4dfcb347f3a9d875135cb66f09bfd2b4c85f5be0dd376"
 dependencies = [
  "futures-util",
  "pearl-provider",
@@ -1286,9 +1295,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-openai-responses"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0ce2f1d5d388289732b9cde93699a9bc70465b8b837ce459f2263249a6fbec5"
+checksum = "797605c73ca8d16da37c2f56333813ed56f4e1a66d1f5bd62de8bb58841cb0f1"
 dependencies = [
  "futures-util",
  "pearl-provider",
@@ -1298,9 +1307,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-price"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d39fc268bb33c9ca6ea5e5461f2c785bdbf1eda609c0f1e643fb2f4df6fa041c"
+checksum = "ef1cf073db96bd434f43ee2e8a860321c9f27d419ce50b6f645eb825e217d1e2"
 dependencies = [
  "anyhow",
  "reqwest",
@@ -1310,9 +1319,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-protocols"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80ff20ab4a05c567bfe75a15bd88f4663358a2ba828b1fc4ec8aca7daa663336"
+checksum = "e8ad0a2308e88a3fa75adfa201ae0070c68706372354b7369a5befb1c4968e77"
 dependencies = [
  "pearl-anthropic-messages",
  "pearl-gemini-generate-content",
@@ -1323,9 +1332,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-provider"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "add2f10d5999b058e70035b2f3611445599bc090bf35a6de6afc1b9cbe0cd172"
+checksum = "b70068dc6521e6882f7d5e4f180113c12ed735299771dbe5b0fee95b40f031ad"
 dependencies = [
  "serde",
  "serde_json",
@@ -1334,9 +1343,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-runner"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f71a36e3e42679ee911a8570595c932f8689f8f4340d3e3cb5d7d236703925a"
+checksum = "3f6ccb0214cc7a18652910139d4b11b4cc54aea1a7c3904a69028d026e45bae3"
 dependencies = [
  "jiff",
  "pearl-context",
@@ -1362,18 +1371,18 @@ dependencies = [
 
 [[package]]
 name = "pearl-runtime"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf0cce1afb90e2264122ca3b742abfc84da716a762af2bc3792d5bfe4679c2ee"
+checksum = "35a3c9428a3abff506d9d4ec02d56ebdeb0c930519b53afc64486801ca4e3391"
 dependencies = [
  "tokio",
 ]
 
 [[package]]
 name = "pearl-sandbox"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08cf9d144f01d835de88eaed99ce93baa99c09c64a12b6bc70d14e5e6c5a8eb7"
+checksum = "f3b10b1dc253b4dfa571015553f434e79ff16f43c6d5fd5a41496062f9ce2508"
 dependencies = [
  "landlock",
  "libc",
@@ -1383,9 +1392,9 @@ dependencies = [
 
 [[package]]
 name = "pearl-settings"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05831ecaffde6e5965b369ec12632e2a58beb39f13bf0cb1758c4c76b736b9a2"
+checksum = "80f9049707e4fefb34b3a88475eb73132df0912ad7dd46281bebd312bc1fb261"
 dependencies = [
  "pearl-context",
  "pearl-provider",
@@ -1394,21 +1403,22 @@ dependencies = [
 
 [[package]]
 name = "pearl-skills"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3eed056db27ea7195a788da544cfe42e7099f723518da0d99efbd23a2b9bff75"
+checksum = "5baf8083c31712867589e69c9cd8ba86d11086d2afe03a0e03edab7bb8d61ea9"
 dependencies = [
  "pearl-instructions",
 ]
 
 [[package]]
 name = "pearl-tools"
-version = "0.20.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1b7c41c271093fc6393dde79fb6328fcdba062359db66878575f1115e094244"
+checksum = "5a0348b1e071f8e7e3cc0e57e5eaf86586cc2da089d8516a19ca1ee6818ccb7f"
 dependencies = [
  "pearl-core",
  "pearl-git",
+ "regex",
  "serde",
  "serde_json",
  "thiserror",
@@ -1597,6 +1607,35 @@ checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
  "bitflags",
 ]
+
+[[package]]
+name = "regex"
+version = "1.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
+dependencies = [
+ "aho-corasick",
+ "memchr",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
+name = "regex-automata"
+version = "0.4.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
+dependencies = [
+ "aho-corasick",
+ "memchr",
+ "regex-syntax",
+]
+
+[[package]]
+name = "regex-syntax"
+version = "0.8.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "reqwest"

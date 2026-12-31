@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"
@@ -11,9 +11,9 @@ repository = "https://github.com/OverbearingPearl/pearl-jira"
 authors = ["OverbearingPearl"]
 
 [workspace.dependencies]
-pearl-host = "0.20.0"
-pearl-provider = "0.8.0"
-pearl-protocols = "0.8.0"
+pearl-host = "0.21.0"
+pearl-provider = "0.8.1"
+pearl-protocols = "0.8.1"
 anyhow = "1"
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
